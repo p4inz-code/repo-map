@@ -13,7 +13,7 @@
  * - Consistent card spacing
  */
 
-import type { ThemeV2, TextStyle, ColorToken } from '../theme/theme.js';
+import type { ThemeV2, ColorToken } from '../theme/theme.js';
 import type { Line } from '../renderer/types.js';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -404,10 +404,8 @@ export function gauge(theme: ThemeV2, value: number, max: number = 100, label?: 
 /** Render a row of badge pills. */
 export function badgeRow(theme: ThemeV2, items: { text: string; color?: ColorToken; icon?: string }[]): Line[] {
   const lines: Line[] = [];
-  // Render each badge as [label] with color
   const badges = items.map((b) => {
     const icon = b.icon ? `${theme.glyph(b.icon)} ` : '';
-    const style: TextStyle = b.color ? { color: b.color } : { dim: true };
     return `${icon}${b.text}`;
   });
   // Group horizontally with spacing

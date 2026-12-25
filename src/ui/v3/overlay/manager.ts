@@ -38,7 +38,6 @@ import type {
   OverlayId,
   OverlayInstance,
   OverlayManagerState,
-  DismissStrategy,
 } from './types.js';
 import { OverlayPriority, DEFAULT_DISMISS, DEFAULT_PRIORITY } from './types.js';
 

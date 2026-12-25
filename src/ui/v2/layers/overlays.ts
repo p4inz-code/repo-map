@@ -46,7 +46,6 @@ export class ModalLayer {
     const modalWidth = Math.min(50, w - 8);
     const modalHeight = Math.min(12, h - 8);
     const modalX = Math.floor((w - modalWidth) / 2);
-    const modalY = Math.floor((h - modalHeight) / 2) - overlayLines;
 
     // Top border
     const sep = theme.glyph('separator');
@@ -169,7 +168,7 @@ export class NotificationLayer {
   }
 
   private _severityIcon(severity: string, theme: { glyph: (name: string) => string }): string {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     switch (severity) {
       case 'success': return theme.glyph('check');
       case 'warning': return theme.glyph('warning');

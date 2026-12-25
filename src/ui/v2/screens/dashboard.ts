@@ -13,7 +13,7 @@ import { ScrollView, createScrollableScreen } from '../scroll-view.js';
 import { DataTable } from '../data-table.js';
 import {
   screenTitle, sectionHeader, screenFooter,
-  cardWrap, cardWidth, metricRow, kvLine,
+  cardWrap, cardWidth, metricRow, 
   blank, pad, metricCount, LEFT_PAD,
 } from './screen-lib.js';
 

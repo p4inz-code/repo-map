@@ -146,7 +146,7 @@ export class ScrollView {
    * Clip content lines to the viewport and add scrollbar.
    * Returns viewport-sized content array.
    */
-  clip(content: Line[], theme: ThemeV2): Line[] {
+  clip(content: Line[], _theme: ThemeV2): Line[] {
     const viewH = this._lastViewportH;
     const viewW = this._lastViewportW;
 

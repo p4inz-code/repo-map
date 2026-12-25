@@ -26,6 +26,7 @@
 
 import { RuntimeManager } from '../runtime/manager.js';
 import type { FrameContext } from '../types.js';
+import type { ScreenV2 } from '../../v2/screen-manager.js';
 import type { Line } from '../../v2/renderer/types.js';
 import type { RenderContext } from '../../v2/renderer/renderer.js';
 import type { ThemeV2 } from '../../v2/theme/theme.js';
@@ -212,7 +213,7 @@ export class WorkspaceController {
 
     // ── 4. Create all V2 Screens ─────────────────────────────────
     this._errorScreen = new ErrorScreen(this._store);
-    const screenRegistrations: Array<{ id: string; screen: any }> = [
+    const screenRegistrations: Array<{ id: string; screen: ScreenV2 }> = [
       { id: 'dashboard', screen: new DashboardScreen(this._store) },
       { id: 'scan', screen: new ScanScreen(this._store) },
       { id: 'results', screen: new ResultsScreen(this._store) },
@@ -232,7 +233,7 @@ export class WorkspaceController {
 
     this._screens = new ScreenManagerV2();
     for (const { id, screen } of screenRegistrations) {
-      this._screens.registerInstance(id, screen as any);
+      this._screens.registerInstance(id, screen);
     }
 
     // ── 5. Wire screen changes → sidebar selection update ────────
@@ -476,7 +477,6 @@ export class WorkspaceController {
   private _buildStartupFrame(ctx: FrameContext): Line[] {
     const w = ctx.width;
     const h = ctx.height;
-    const theme = ctx.theme;
     // Start with empty rows (background layer fills spaces)
     const frame: Line[] = new Array(h);
     for (let i = 0; i < h; i++) {
@@ -516,8 +516,6 @@ export class WorkspaceController {
     const verY = logoY + logoLines.length + 1;
     const verX = Math.floor((w - versionStr.length) / 2);
     if (verY >= 0 && verY < h) {
-      const revealProgress = this._revealManager.getLayerOpacity('sidebar');
-      const visible = revealProgress > 0.3;
       frame[verY] = {
         segments: [
           { text: ' '.repeat(Math.max(0, verX)) },
@@ -549,7 +547,6 @@ export class WorkspaceController {
     // ── Header (rows 0..headerH-1) ─────────────────────────────
     const headerLines = this._header.render({ ...rctx, height: headerH });
     for (let i = 0; i < headerH; i++) {
-      const revealOpacity = this._revealManager.getLayerOpacity('header');
       if (i < headerLines.length) {
         frame.push(headerLines[i]);
       } else {
@@ -1115,7 +1112,6 @@ export class WorkspaceController {
   /** Get searchable items from the current screen for SearchUX. */
   private _getSearchableItems(): string[] {
     const state = this._store.getState();
-    const screenId = this._screens.activeScreenId ?? 'dashboard';
     // Collect searchable text from the active screen content
     const items: string[] = [];
     // Sidebar items are always searchable

@@ -70,9 +70,8 @@
 // ─── Imports ──────────────────────────────────────────────────────
 
 import type { ThemeV2 } from '../../v2/theme/theme.js';
-import type { Line } from '../../v2/renderer/types.js';
 import type { FrameGraphLayerId } from '../frame-graph/types.js';
-import type { FrameContext, BudgetResult } from '../types.js';
+import type { FrameContext } from '../types.js';
 import { createInitialFrameTiming, evaluateBudget } from '../types.js';
 import { FrameGraph } from '../frame-graph/graph.js';
 import { FRAME_GRAPH_ORDER } from '../frame-graph/types.js';
@@ -550,10 +549,6 @@ export class RuntimeManager {
     };
 
     this._context = frameContext;
-
-    // ── 5. Evaluate Frame Budget ─────────────────────────────────
-    const budget = evaluateBudget(0, this._maxFrameBudgetMs);
-    const skip = budget.skipFlags;
 
     // ── 6. Build Frame (collect dirty layer content) ─────────────
     const buildStart = performance.now();

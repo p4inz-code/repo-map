@@ -11,7 +11,6 @@
  */
 
 import type { EasingFn } from '../../animation/easing.js';
-import { easeOutCubic, easeInCubic } from '../../animation/easing.js';
 
 // ─── Notification Severity ────────────────────────────────────────
 

@@ -17,7 +17,7 @@
  * - Same screen: No transition
  */
 
-import type { TransitionConfig, TransitionType, TransitionDirection } from '../../transition/types.js';
+import type { TransitionConfig } from '../../transition/types.js';
 
 // ─── Screen Transition Map ────────────────────────────────────────
 

@@ -11,7 +11,7 @@
  * No mouse assumptions. Everything is keyboard-driven.
  */
 
-import type { PaletteCommand, PaletteEntry, PaletteSearchQuery, PaletteUXState } from './types.js';
+import type { PaletteCommand, PaletteEntry, PaletteUXState } from './types.js';
 import { DEFAULT_PALETTE_COMMANDS, scoreCommand, findMatchPositions, parseQuery } from './types.js';
 
 // ─── PaletteUX ────────────────────────────────────────────────────

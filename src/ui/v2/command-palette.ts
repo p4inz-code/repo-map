@@ -98,26 +98,6 @@ function fuzzyScore(query: string, label: string): number {
   return score;
 }
 
-/** Highlight matched characters in a string. */
-function highlightMatches(text: string, query: string, theme: any): { text: string; style?: TextStyle }[] {
-  if (!query) return [{ text }];
-  const q = query.toLowerCase();
-  const l = text.toLowerCase();
-  const segments: { text: string; style?: TextStyle }[] = [];
-  let lastEnd = 0;
-
-  let idx = l.indexOf(q, 0);
-  while (idx !== -1) {
-    if (idx > lastEnd) segments.push({ text: text.slice(lastEnd, idx) });
-    segments.push({ text: text.slice(idx, idx + q.length), style: { color: 'highlight', bold: true } as TextStyle });
-    lastEnd = idx + q.length;
-    idx = l.indexOf(q, lastEnd);
-  }
-  if (lastEnd < text.length) segments.push({ text: text.slice(lastEnd) });
-  if (segments.length === 0) segments.push({ text });
-  return segments;
-}
-
 // ─── CommandPalette ───────────────────────────────────────────────
 
 export class CommandPalette {

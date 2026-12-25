@@ -228,8 +228,6 @@ export class NotificationSystem {
    * @param dt - Delta time in ms.
    */
   update(dt: number): void {
-    const now = Date.now();
-
     for (const notif of this._notifications) {
       if (notif.dismissed) {
         // Exit animation

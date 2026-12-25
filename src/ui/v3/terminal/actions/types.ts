@@ -5,7 +5,6 @@
  * Actions update automatically based on the current context.
  */
 
-import type { EventBus } from '../../event-bus/bus.js';
 
 // ─── Action Definition ─────────────────────────────────────────────
 

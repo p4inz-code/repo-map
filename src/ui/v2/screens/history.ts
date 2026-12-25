@@ -33,7 +33,6 @@ export class HistoryScreen implements ScreenV2 {
     const state = this._store.getState();
     const analysis = state.analysis;
     const theme = ctx.theme;
-    const g = theme.glyph.bind(theme);
     const w = ctx.width;
     const cw = cardWidth(w);
     const lines: Line[] = [];

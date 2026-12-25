@@ -12,7 +12,6 @@
  */
 
 import type { EasingFn } from '../../animation/easing.js';
-import { easeOutCubic, easeOutQuad } from '../../animation/easing.js';
 
 // ─── Animated Metric ──────────────────────────────────────────────
 

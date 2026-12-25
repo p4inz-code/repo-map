@@ -23,10 +23,8 @@
  * - Progress is driven by frame delta time.
  */
 
-import type { AnimationScheduler } from '../../animation/scheduler.js';
 import type { RevealElement, RevealConfig } from './types.js';
 import { DEFAULT_REVEAL_ELEMENTS } from './types.js';
-import { easeOutCubic } from '../../animation/easing.js';
 
 // ─── RevealManager ────────────────────────────────────────────────
 
@@ -97,9 +95,9 @@ export class RevealManager {
    * Update reveal progress. Called each frame.
    *
    * @param dt - Delta time in milliseconds.
-   * @param now - Current timestamp (performance.now()).
+   * @param _now - Current timestamp (performance.now()); kept for callers.
    */
-  update(dt: number, now: number = performance.now()): void {
+  update(dt: number, _now: number = performance.now()): void {
     if (!this._running || this._completed) return;
 
     const current = this._currentElement;

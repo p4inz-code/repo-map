@@ -60,9 +60,9 @@
  * ```
  */
 
-import type { RenderLayer, Line, Segment, FrameStats } from './types.js';
+import type { RenderLayer, Line, FrameStats } from './types.js';
 import type { ThemeV2 } from '../theme/theme.js';
-import { cursorUp, cursorDown, clearLine } from '../../utils/ansi.js';
+import { cursorUp } from '../../utils/ansi.js';
 
 // ─── Constants ─────────────────────────────────────────────────────
 
@@ -413,15 +413,6 @@ export class LayerRenderer {
     if (!canvas) return [];
 
     const rendered = lines.map((line) => this._renderLine(line));
-
-    // Check if we should cache (only cache on full layer render, not partial)
-    const context: RenderContext = {
-      theme: this._theme,
-      width: this._width,
-      height: this._height,
-      layerId,
-      fullRedraw: this._fullRedraw,
-    };
 
     canvas.setLines(lines, rendered);
     return rendered;

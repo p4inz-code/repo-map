@@ -9,8 +9,6 @@
  * Reuses the v1 Store internally for backward compatibility.
  */
 
-import { Store as V1Store } from '../state/store.js';
-import type { UIState } from '../state/types.js';
 import type { Analysis, Technology } from '../../types.js';
 import type { ThemeV2 } from './theme/theme.js';
 

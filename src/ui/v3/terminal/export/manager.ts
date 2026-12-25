@@ -13,7 +13,7 @@
  */
 
 import type { EventBus } from '../../event-bus/bus.js';
-import type { ExportWorkflow, ExportConfig, ExportFormat, ExportStage } from './types.js';
+import type { ExportWorkflow, ExportConfig, ExportFormat } from './types.js';
 import { EXPORT_STAGE_ESTIMATED_MS, EXPORT_FORMAT_LABELS } from './types.js';
 
 // ─── ExportManager ──────────────────────────────────────────────────

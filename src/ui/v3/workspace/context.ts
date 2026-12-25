@@ -41,9 +41,6 @@ import type {
 } from './types.js';
 import {
   createInitialWorkspaceContext,
-  defaultScrollState,
-  defaultSearchState,
-  defaultCursorState,
 } from './types.js';
 
 // ─── WorkspaceManager ─────────────────────────────────────────────

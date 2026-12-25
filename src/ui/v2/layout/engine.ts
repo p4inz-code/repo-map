@@ -57,8 +57,8 @@
  * ```
  */
 
-import type { Padding, LayoutConstraints } from '../types.js';
-import type { FlexNode, FlexDirection, DimensionSpec, ResolvedLayout, FlexAlignment, FlexJustify } from './types.js';
+import type { LayoutConstraints } from '../types.js';
+import type { FlexNode, DimensionSpec, ResolvedLayout } from './types.js';
 
 // ─── Constants ─────────────────────────────────────────────────────
 
@@ -193,26 +193,13 @@ export class LayoutEngine {
 
     // ── Measure children's natural heights ──────────────────────
     const naturalHeights: number[] = [];
-    const childConstraints: LayoutConstraints = {
-      maxWidth: contentWidth - node.padding.left - node.padding.right,
-      maxHeight: Infinity,
-      minWidth: 0,
-      minHeight: 0,
-    };
 
     let totalNatural = 0;
     let totalGrow = 0;
     const totalGap = (children.length - 1) * gap;
 
     for (const child of children) {
-      const w = this._resolveDimension(child.width, contentWidth, contentWidth);
       const h = this._resolveDimension(child.height, contentHeight, contentHeight);
-
-      // Clamp to available content width
-      const clampedW = Math.max(
-        child.minWidth,
-        Math.min(child.maxWidth || contentWidth, w, contentWidth),
-      );
 
       // Clamp height
       const clampedH = Math.max(
@@ -236,7 +223,7 @@ export class LayoutEngine {
     let overflow = totalNatural + totalGap - contentHeight;
     const shrunkHeights = [...naturalHeights];
     if (overflow > 0) {
-      let totalShrink = children.reduce((sum, c) => sum + c.shrink, 0);
+      const totalShrink = children.reduce((sum, c) => sum + c.shrink, 0);
       if (totalShrink > 0) {
         for (let i = 0; i < children.length; i++) {
           const shrinkFactor = children[i].shrink / totalShrink;
@@ -336,7 +323,7 @@ export class LayoutEngine {
     let overflow = totalNatural + totalGap - contentWidth;
     const shrunkWidths = [...naturalWidths];
     if (overflow > 0) {
-      let totalShrink = children.reduce((sum, c) => sum + c.shrink, 0);
+      const totalShrink = children.reduce((sum, c) => sum + c.shrink, 0);
       if (totalShrink > 0) {
         for (let i = 0; i < children.length; i++) {
           const shrinkFactor = children[i].shrink / totalShrink;

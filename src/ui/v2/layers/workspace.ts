@@ -34,7 +34,6 @@ export class WorkspacePanel {
    * Delegates to the active screen for the main content area.
    */
   render(ctx: RenderContext, mainContent: Line[]): Line[] {
-    const state = this._store.getState();
     const w = ctx.width;
     const h = ctx.height;
     const theme = ctx.theme;
