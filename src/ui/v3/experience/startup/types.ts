@@ -21,7 +21,6 @@
  * 14. dashboard-fade   — Dashboard fades in
  */
 
-import type { EasingFn } from '../../animation/easing.js';
 import type { AnimationDef } from '../../animation/types.js';
 
 // ─── Startup Stage ────────────────────────────────────────────────

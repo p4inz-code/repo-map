@@ -12,7 +12,6 @@
 import type { RenderContext } from '../renderer/renderer.js';
 import type { Line } from '../renderer/types.js';
 import type { V2Store } from '../state.js';
-import type { ColorToken } from '../theme/theme.js';
 
 export class StatusBarComponent {
   private _store: V2Store;
@@ -45,11 +44,6 @@ export class StatusBarComponent {
               ? 'ERROR'
               : 'NORMAL';
 
-    const modeColors: Record<string, ColorToken> = {
-      NORMAL: 'dim', SCAN: 'primary', ANALYZE: 'warning',
-      PALETTE: 'info', MODAL: 'info', ERROR: 'error',
-    };
-    const modeColor = modeColors[mode] ?? 'dim';
     const modePill = `${mode}`;
 
     // ── Left: Mode + status message + background task + progress ─

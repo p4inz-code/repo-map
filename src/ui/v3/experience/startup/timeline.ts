@@ -20,7 +20,6 @@
  * ```
  */
 
-import type { AnimationScheduler } from '../../animation/scheduler.js';
 import type { StartupStage, StartupTimeline as StartupTimelineType, StartupState, StartupOptions } from './types.js';
 import { createDefaultStages, totalEstimatedTime } from './types.js';
 

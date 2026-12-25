@@ -49,9 +49,9 @@ import { getThemeV2, type ThemeV2 } from './theme/index.js';
 import { FocusManager } from './focus/manager.js';
 import { ResizeManager } from './resize/manager.js';
 import { AnimationScheduler } from './animation/scheduler.js';
-import { ScreenManagerV2, type ScreenV2 } from './screen-manager.js';
+import { ScreenManagerV2 } from './screen-manager.js';
 import { InputManagerV2 } from './input.js';
-import { V2Store, createInitialV2State, type V2AppState } from './state.js';
+import { V2Store } from './state.js';
 import { HeaderComponent } from './layers/header.js';
 import { SidebarComponent } from './layers/sidebar.js';
 import { StatusBarComponent } from './layers/status-bar.js';
@@ -59,7 +59,6 @@ import { ModalLayer, NotificationLayer } from './layers/overlays.js';
 import { WorkspacePanel } from './layers/workspace.js';
 import { CommandPalette } from './command-palette.js';
 import { SearchManager, renderSearchBar } from './search.js';
-import { ScrollView } from './scroll-view.js';
 import { DataTable } from './data-table.js';
 import { DashboardScreen } from './screens/dashboard.js';
 import { ScanScreen } from './screens/scan.js';
@@ -96,8 +95,6 @@ const LAYER_IDS = [
   'workspace', 'sidebar', 'header', 'status',
   'search', 'palette', 'modal', 'notifications',
 ] as const;
-
-type LayerId = (typeof LAYER_IDS)[number];
 
 // ─── AppShellV2 ───────────────────────────────────────────────────
 
@@ -497,7 +494,6 @@ export class AppShellV2 {
 
     // Layer 5: Search overlay (z=8) — rendered above workspace, below palette
     if ((this._dirtyLayers.has('search') || fullRedraw) && this.search.isActive) {
-      const searchCtx = { ...ctx, layerId: 'search' };
       const searchBar = renderSearchBar(this.theme, {
         query: this.search.query,
         resultCount: this.search.getResults().length,
@@ -552,7 +548,7 @@ export class AppShellV2 {
 
     // ── Compose and flush ──────────────────────────────────
     this.renderer.compose();
-    const flushStats = this.renderer.flush();
+    this.renderer.flush();
 
     // Update performance metrics
     const frameTime = performance.now() - tickStart;

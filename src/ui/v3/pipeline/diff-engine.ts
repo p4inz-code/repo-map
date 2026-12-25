@@ -44,16 +44,6 @@ function cursorPos(y: number, x: number): string {
   return `\x1b[${y + 1};${x + 1}H`;
 }
 
-/** ANSI escape for cursor up. */
-function cursorUp(n: number): string {
-  return `\x1b[${n}A`;
-}
-
-/** ANSI escape for cursor down. */
-function cursorDown(n: number): string {
-  return `\x1b[${n}B`;
-}
-
 // ─── DiffEngine ───────────────────────────────────────────────────
 
 export class DiffEngine {

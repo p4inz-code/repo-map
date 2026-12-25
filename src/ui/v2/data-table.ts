@@ -18,7 +18,7 @@
  * - Row hover state (keyboard focus)
  */
 
-import type { ThemeV2, ColorToken, TextStyle } from './theme/theme.js';
+import type { ColorToken, TextStyle } from './theme/theme.js';
 import type { Line } from './renderer/types.js';
 import type { RenderContext } from './renderer/renderer.js';
 import { ScrollView } from './scroll-view.js';

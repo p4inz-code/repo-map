@@ -27,7 +27,7 @@
  */
 
 import type { ThemeV2 } from '../v2/theme/theme.js';
-import type { Line, DirtyRect } from '../v2/renderer/types.js';
+import type { DirtyRect } from '../v2/renderer/types.js';
 
 // ─── Frame Timing ─────────────────────────────────────────────────
 

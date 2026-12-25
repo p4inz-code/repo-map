@@ -8,7 +8,7 @@ import type { RenderContext } from '../renderer/renderer.js';
 import type { Line } from '../renderer/types.js';
 import type { V2Store } from '../state.js';
 import { ScrollView, createScrollableScreen } from '../scroll-view.js';
-import { screenTitle, blank } from './screen-lib.js';
+import { blank } from './screen-lib.js';
 
 export class EmptyStateScreen implements ScreenV2 {
   readonly id = 'empty';

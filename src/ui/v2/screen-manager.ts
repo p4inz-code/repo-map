@@ -31,10 +31,8 @@
  * ```
  */
 
-import type { Component } from './component/component.js';
 import type { RenderContext } from './renderer/renderer.js';
 import type { Line } from './renderer/types.js';
-import type { ThemeV2 } from './theme/theme.js';
 
 // ─── Types ────────────────────────────────────────────────────────
 

@@ -60,11 +60,11 @@ export class PluginsScreen implements ScreenV2 {
         { segments: [{ text: 'Plugin support coming soon.', style: { dim: true } }] },
       ], { width: cw }));
     } else {
-      const pluginLines: { text: string; style?: {} }[] = [];
+      const pluginLines: { text: string }[] = [];
       for (const [name] of plugins) {
         pluginLines.push({ text: `○ ${name}` });
       }
-      lines.push(...cardWrap(theme, pluginLines.map(p => ({ segments: [{ text: p.text, style: p.style }] })), { width: cw }));
+      lines.push(...cardWrap(theme, pluginLines.map(p => ({ segments: [{ text: p.text }] })), { width: cw }));
     }
 
     lines.push(...screenFooter(theme));

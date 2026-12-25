@@ -25,8 +25,9 @@
 import type { TransitionManager } from '../../transition/manager.js';
 import type { EventBus } from '../../event-bus/bus.js';
 import type { WorkspaceManager } from '../../workspace/context.js';
-import type { NavigationEvent, NavigationDirection } from './types.js';
-import { autoSelectTransition, TRANSITION_PRESETS } from './types.js';
+import type { NavigationDirection } from './types.js';
+import type { TransitionConfig } from '../../transition/types.js';
+import { autoSelectTransition } from './types.js';
 
 // ─── NavigationRouter ─────────────────────────────────────────────
 
@@ -155,8 +156,6 @@ export class NavigationRouter {
       direction,
       {
         type: (config.type ?? 'fade') as 'fade' | 'slide' | 'push' | 'reveal' | 'crossfade',
-        fromScreen: source ?? null,
-        toScreen: screenId,
         duration: config.duration ?? 200,
       },
     );
@@ -169,7 +168,7 @@ export class NavigationRouter {
     fromScreen: string,
     toScreen: string,
     direction: NavigationDirection,
-    transition: any,
+    transition: Pick<TransitionConfig, 'type' | 'duration'>,
   ): void {
     this._eventBus.emit('transition-completed', {
       type: transition.type ?? 'fade',

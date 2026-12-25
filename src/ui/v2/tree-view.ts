@@ -131,7 +131,6 @@ export class TreeView {
     for (const node of this._flatNodes) {
       const indentGuide = node.guide;
       const hasChildren = node.hasChildren;
-      const isLast = node.isLast;
 
       // Expand/collapse indicator
       const expandMark = hasChildren

@@ -9,7 +9,6 @@
 import type { RenderContext } from '../renderer/renderer.js';
 import type { Line } from '../renderer/types.js';
 import type { V2Store } from '../state.js';
-import type { ColorToken } from '../theme/theme.js';
 
 export interface HeaderConfig {
   store: V2Store;
@@ -56,7 +55,6 @@ export class HeaderComponent {
     }
     if (analysis) {
       const health = analysis.intelligence.health.overall;
-      const healthColor = health >= 80 ? 'success' : health >= 50 ? 'warning' : 'error';
       if (!isNarrow) {
         centerParts.push(`${g('heart')} ${health}`);
       }

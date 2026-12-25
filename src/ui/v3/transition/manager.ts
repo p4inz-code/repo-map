@@ -31,12 +31,7 @@
  * so that renderers can inspect the active transition via FrameContext.
  */
 
-import type { EasingFn } from '../animation/easing.js';
-import { easeOutQuad } from '../animation/easing.js';
 import type {
-  TransitionType,
-  TransitionDirection,
-  TransitionPhase,
   TransitionConfig,
   ActiveTransition,
   TransitionManagerState,

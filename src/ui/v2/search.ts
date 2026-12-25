@@ -15,10 +15,9 @@
  * dependency list, suggestions, history
  */
 
-import type { ThemeV2, ColorToken, TextStyle } from './theme/theme.js';
+import type { ThemeV2, TextStyle } from './theme/theme.js';
 import type { Line } from './renderer/types.js';
-import type { RenderContext } from './renderer/renderer.js';
-import type { V2Store, SearchState } from './state.js';
+import type { V2Store } from './state.js';
 
 // ─── Search Driver ────────────────────────────────────────────────
 
@@ -173,7 +172,7 @@ export function renderSearchBar(theme: ThemeV2, opts: SearchUIOptions): Line[] {
 export function highlightMatches(
   text: string,
   query: string,
-  theme: ThemeV2,
+  _theme: ThemeV2,
 ): { text: string; style?: TextStyle }[] {
   if (!query || query.length === 0) {
     return [{ text }];

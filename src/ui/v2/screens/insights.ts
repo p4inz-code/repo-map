@@ -64,7 +64,6 @@ export class InsightsScreen implements ScreenV2 {
     for (let i = 0; i < Math.min(insights.length, 10); i++) {
       const insight = insights[i];
       const severity: 'info' | 'warning' | 'success' = i % 3 === 0 ? 'info' : i % 3 === 1 ? 'warning' : 'success';
-      const sevColor = severity === 'warning' ? 'warning' : severity === 'success' ? 'success' : 'info';
       const icon = severity === 'warning' ? g('warning') : severity === 'success' ? g('check') : g('info');
 
       const cardContent: Line[] = [

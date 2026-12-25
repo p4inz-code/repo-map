@@ -10,7 +10,7 @@
  */
 
 import type { EmptyState } from './types.js';
-import { EMPTY_STATES, getEmptyState } from './types.js';
+import { getEmptyState } from './types.js';
 
 // ─── EmptyStateManager ────────────────────────────────────────────
 

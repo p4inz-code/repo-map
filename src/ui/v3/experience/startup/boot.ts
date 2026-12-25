@@ -194,7 +194,7 @@ export class StartupBoot {
       from: 0.3,
       to: 1.0,
       easing: easeOutCubic,
-      onTick: (value) => {
+      onTick: () => {
         // The logo layer renderer reads this value from the animation
         // or the runtime can mark layers dirty
         this._runtime.markDirty('background');

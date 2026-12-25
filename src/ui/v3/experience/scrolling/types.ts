@@ -11,7 +11,6 @@
  */
 
 import type { EasingFn } from '../../animation/easing.js';
-import { easeOutCubic } from '../../animation/easing.js';
 
 // ─── Scroll Direction ─────────────────────────────────────────────
 
