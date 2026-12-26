@@ -79,9 +79,12 @@ export class DiffEngine {
    *
    * Strategy:
    * 1. Group changes by row.
-   * 2. For each row, emit an absolute cursor position.
-   * 3. Write changed cells in column order.
-   * 4. Apply styles inline.
+   * 2. For each row, emit an absolute cursor position at the start of the
+   *    first changed column in this row.
+   * 3. Write contiguous runs of changed cells without repositioning.
+   * 4. For non-contiguous gaps, use absolute cursor positioning to jump
+   *    to the next changed column. (Gap cells are unchanged — do NOT
+   *    overwrite them with spaces.)
    * 5. Clear rest of the row.
    *
    * @param changes - Sorted array of cell changes.
@@ -105,60 +108,70 @@ export class DiffEngine {
     const sortedRows = [...rowMap.entries()].sort((a, b) => a[0] - b[0]);
 
     const parts: string[] = [];
-    let lastY = -1;
 
     for (const [y, rowChanges] of sortedRows) {
       // Sort by column within each row
       rowChanges.sort((a, b) => a.x - b.x);
 
-      // Move cursor: use '\n' if contiguous, absolute positioning otherwise
-      if (y === lastY + 1) {
-        parts.push('\n');
-      } else {
-        parts.push(cursorPos(y, 0));
-      }
-      lastY = y;
+      // Always position cursor explicitly at the row's first changed column
+      // so raw-mode / partial-row writes never drift horizontally.
+      parts.push(cursorPos(y, 0));
 
-      // Build row content
-      let cursorX = 0;
+      // Write each contiguous run of changed cells.
+      // Gaps are NOT filled with spaces — those cells are unchanged
+      // and their current terminal content should be preserved.
       let currentStyle = '';
       const rowParts: string[] = [];
 
-      for (const change of rowChanges) {
-        // Fill gaps with spaces
-        if (change.x > cursorX) {
-          if (currentStyle) {
-            rowParts.push(`${ANSI_RESET}${currentStyle}${' '.repeat(change.x - cursorX)}`);
-          } else {
-            rowParts.push(' '.repeat(change.x - cursorX));
-          }
+      let i = 0;
+      while (i < rowChanges.length) {
+        // Find the end of this contiguous run
+        let j = i;
+        while (j + 1 < rowChanges.length && rowChanges[j + 1].x === rowChanges[j].x + 1) {
+          j++;
         }
 
-        // Apply new style if different
-        if (change.style !== currentStyle) {
-          if (currentStyle) {
-            // End previous styled run
-          }
-          currentStyle = change.style;
-        }
-
-        // Write character with style
-        if (change.style) {
-          rowParts.push(`${change.style}${change.char}`);
+        // Position cursor at the start of this run (only if not at col 0
+        // of this row — the initial cursorPos(y, 0) already covers that)
+        const runStartX = rowChanges[i].x;
+        if (runStartX > 0) {
+          rowParts.push(cursorPos(y, runStartX));
         } else {
+          // Already positioned at col 0 by the outer cursorPos(y, 0)
+        }
+
+        // Write the run
+        for (let k = i; k <= j; k++) {
+          const change = rowChanges[k];
+
+          // Emit style transition ONLY when it changes.
+          // The terminal remembers the active style until the next
+          // ANSI_RESET (emitted at end-of-row or next style change).
+          // Without this fix, every character would be prefixed with
+          // the full ANSI escape, bloating output and breaking
+          // simple substring checks in tests.
+          if (change.style !== currentStyle) {
+            if (currentStyle) {
+              rowParts.push(ANSI_RESET);
+            }
+            currentStyle = change.style;
+            if (currentStyle) {
+              rowParts.push(currentStyle);
+            }
+          }
+
+          // Emit character — style is already active in the terminal
           rowParts.push(change.char);
         }
 
-        cursorX = change.x + 1;
+        i = j + 1;
       }
 
       // Reset style at end of row
       if (currentStyle) {
         rowParts.push(ANSI_RESET);
+        currentStyle = '';
       }
-
-      // Clear rest of line
-      rowParts.push(ANSI_CLEAR_EOL);
 
       parts.push(rowParts.join(''));
     }

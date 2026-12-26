@@ -84,12 +84,7 @@ export class InputManager {
       this._rawMode = true;
       this._started = true;
 
-      // Install SIGINT handler for terminal safety
-      this._sigintHandler = () => {
-        this._emergencyTerminalRestore();
-        process.exit(130);
-      };
-      process.on('SIGINT', this._sigintHandler as NodeJS.SignalsListener);
+
     } catch {
       // Failed to enter raw mode — continue without keyboard input
       this._rawMode = false;

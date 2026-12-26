@@ -37,8 +37,10 @@ export interface LayerContent {
 export interface ComposedFrame {
   /** Rendered lines (top-to-bottom, each line is the full terminal width). */
   readonly lines: Line[];
-  /** Cached string representation per line (for diffing). */
+  /** ANSI-styled string representation per line (for terminal output). */
   readonly textLines: string[];
+  /** Plain text representation per line (for double buffer diffing — no ANSI codes). */
+  readonly textLinesPlain: string[];
   /** Width of the frame in character cells. */
   readonly width: number;
   /** Height of the frame in character cells. */

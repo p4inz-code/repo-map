@@ -14,7 +14,6 @@
 
 import type { EventBus } from '../../event-bus/bus.js';
 import type { ExportWorkflow, ExportConfig, ExportFormat } from './types.js';
-import { EXPORT_STAGE_ESTIMATED_MS, EXPORT_FORMAT_LABELS } from './types.js';
 
 // ─── ExportManager ──────────────────────────────────────────────────
 
@@ -98,11 +97,7 @@ export class ExportManager {
     this._runWorkflow(workflow, config).catch((err) => {
       workflow.stage = 'error';
       workflow.error = err instanceof Error ? err.message : 'Unknown export error';
-      this._eventBus.emit('error', {
-        message: `Export failed: ${workflow.error}`,
-        error: err instanceof Error ? err : undefined,
-        suggestion: 'Check the output path and try again.',
-      }, 'export');
+      // Export error handled internally via workflow.error field
     });
 
     return id;
@@ -139,83 +134,63 @@ export class ExportManager {
     // Stage 1: Preparing
     workflow.stage = 'preparing';
     workflow.timestamps.preparing = Date.now();
+    workflow.progress = 0;
+    workflow.overallProgress = 0;
     this._emitProgress(workflow);
 
-    await this._simulateStage(EXPORT_STAGE_ESTIMATED_MS.preparing, (p) => {
-      workflow.progress = p;
-      workflow.overallProgress = p * 0.2; // 0-20%
-      this._emitProgress(workflow);
-    });
-
+    // prepareHandler is synchronous — progress goes to 100% after work completes
     const data = this._prepareHandler?.(config.format) ?? '';
     if (!data) {
       throw new Error('No data to export');
     }
 
+    workflow.progress = 1;
+    workflow.overallProgress = 0.2; // 0-20%
+    this._emitProgress(workflow);
+
     // Stage 2: Rendering
     workflow.stage = 'rendering';
     workflow.timestamps.rendering = Date.now();
     workflow.progress = 0;
+    workflow.overallProgress = 0.2;
     this._emitProgress(workflow);
 
-    await this._simulateStage(EXPORT_STAGE_ESTIMATED_MS.rendering, (p) => {
-      workflow.progress = p;
-      workflow.overallProgress = 0.2 + p * 0.5; // 20-70%
-      this._emitProgress(workflow);
-    });
-
+    // renderHandler is synchronous — progress goes to 100% after work completes
     const rendered = this._renderHandler?.(config.format, data) ?? data;
+
+    workflow.progress = 1;
+    workflow.overallProgress = 0.7; // 20-70%
+    this._emitProgress(workflow);
 
     // Stage 3: Writing
     workflow.stage = 'writing';
     workflow.timestamps.writing = Date.now();
     workflow.progress = 0;
+    workflow.overallProgress = 0.7;
     this._emitProgress(workflow);
 
-    await this._simulateStage(EXPORT_STAGE_ESTIMATED_MS.writing, (p) => {
-      workflow.progress = p;
-      workflow.overallProgress = 0.7 + p * 0.25; // 70-95%
-      this._emitProgress(workflow);
-    });
-
+    // writeHandler is async — progress stays at 0 during actual I/O
     const writeSuccess = this._writeHandler
       ? await this._writeHandler(workflow.outputPath, rendered)
-      : false;
+      : // No handler: write is skipped, considered successful
+        true;
 
     if (!writeSuccess) {
-      // If no handler is set, the write is still considered "successful"
-      // since we're just simulating the workflow
+      throw new Error('Failed to write export file to ' + workflow.outputPath);
     }
+
+    workflow.progress = 1;
+    workflow.overallProgress = 1;
+    this._emitProgress(workflow);
 
     // Stage 4: Complete
     workflow.stage = 'complete';
     workflow.timestamps.completed = Date.now();
-    workflow.overallProgress = 1;
     workflow.outputSize = rendered.length;
-
     this._emitProgress(workflow);
   }
 
-  /**
-   * Process a stage by calling the handler and tracking real progress.
-   * Progress is set to 1 immediately since all stages are synchronous
-   * data transformations. Framework consumers can override handlers
-   * to add their own async work.
-   */
-  private async _simulateStage(durationMs: number, onProgress: (p: number) => void): Promise<void> {
-    // Stage completes in a single microtask tick.
-    // Real export handlers run synchronously for data preparation
-    // and rendering since they're in-memory operations.
-    await Promise.resolve();
-    onProgress(1);
-  }
-
-  private _emitProgress(workflow: ExportWorkflow): void {
-    this._eventBus.emit('notification-added', {
-      id: workflow.id,
-      message: `${EXPORT_FORMAT_LABELS[workflow.format]}: ${workflow.stage}`,
-      severity: workflow.stage === 'error' ? 'error' : 'info',
-      duration: workflow.stage === 'complete' ? 3000 : 0,
-    }, 'export');
+  private _emitProgress(_workflow: ExportWorkflow): void {
+    // Progress tracked via workflow fields; no event broadcasting needed
   }
 }

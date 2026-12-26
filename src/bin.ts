@@ -5,11 +5,15 @@ import { run } from './index.js';
 import { createUISession } from './ui/index.js';
 import { isColorEnabled } from './utils.js';
 
+
 let interrupted = false;
 
 process.on('SIGINT', () => {
   // Always restore cursor visibility before printing interrupt messages
   process.stderr.write(cursorShow());
+
+  // Restore stdin to cooked mode if raw mode was active
+  try { if (process.stdin.isTTY) { process.stdin.setRawMode(false); process.stdin.pause(); } } catch { /* best-effort */ }
 
   if (interrupted) {
     process.stderr.write('\nForce exiting...\n');

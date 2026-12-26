@@ -24,7 +24,7 @@ import type {
 import {
   NotificationPriority,
 } from './types.js';
-import { easeOutCubic, easeInCubic } from '../../animation/easing.js';
+import { easeOutCubic } from '../../animation/easing.js';
 
 let _notifIdCounter = 0;
 
@@ -63,7 +63,7 @@ export class NotificationSystem {
     this._entryDurationMs = config?.entryDurationMs ?? 200;
     this._exitDurationMs = config?.exitDurationMs ?? 150;
     this._entryEasing = config?.entryEasing ?? easeOutCubic;
-    this._exitEasing = config?.exitEasing ?? easeInCubic;
+    this._exitEasing = config?.exitEasing ?? easeOutCubic;
   }
 
   // ── Notification Creation ─────────────────────────────────────
@@ -127,14 +127,6 @@ export class NotificationSystem {
       // Queue for later
       this._queue.push(notification);
     }
-
-    // Emit event
-    this._eventBus.emit('notification-added', {
-      id,
-      message,
-      severity,
-      duration: notification.autoDismissMs,
-    }, 'notifications');
 
     return id;
   }
@@ -275,17 +267,12 @@ export class NotificationSystem {
     // Entry animation will be driven by the update() method
   }
 
-  private _dismissNotification(id: string, automatic: boolean): void {
+  private _dismissNotification(id: string, _automatic: boolean): void {
     const notif = this._notifications.find((n) => n.id === id);
     if (!notif || notif.dismissed) return;
 
     notif.dismissed = true;
     notif.exitProgress = 0;
-
-    this._eventBus.emit('notification-dismissed', {
-      id,
-      automatic,
-    }, 'notifications');
   }
 
   private _removeNotification(id: string): void {

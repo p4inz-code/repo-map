@@ -36,18 +36,18 @@ export class InspectorPanel {
   private readonly _scheduler: AnimationScheduler;
   private readonly _eventBus: EventBus;
 
-  /** Whether the panel is visible. */
-  private _visible: boolean = true;
+  /** Whether the panel is visible. Start collapsed so main content gets full width on 80-char terminals. */
+  private _visible: boolean = false;
 
-  /** Panel width in characters. */
-  private _width: number = 30;
+  /** Panel width in characters. Default is adaptive: ~18% of 80 = 14. */
+  private _width: number = 14;
 
   /** Minimum and maximum width. */
-  private readonly _minWidth: number = 15;
+  private readonly _minWidth: number = 12;
   private readonly _maxWidth: number = 50;
 
-  /** Collapse/expand animation progress (0=collapsed, 1=expanded). */
-  private _animProgress: number = 1;
+  /** Collapse/expand animation progress (0=collapsed, 1=expanded). Start at 0 since panel is collapsed by default. */
+  private _animProgress: number = 0;
 
   /** Sections to display. */
   private readonly _sections: Map<InspectorSectionId, InspectorSection> = new Map();
@@ -270,8 +270,8 @@ export class InspectorPanel {
 
   /** Reset to defaults. */
   reset(): void {
-    this._visible = true;
-    this._width = 30;
+    this._visible = false;
+    this._width = 14;
     this._animProgress = 1;
     this._sections.clear();
     this._initSections();

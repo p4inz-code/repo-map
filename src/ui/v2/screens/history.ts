@@ -7,8 +7,9 @@ import type { ScreenV2 } from '../screen-manager.js';
 import type { RenderContext } from '../renderer/renderer.js';
 import type { Line } from '../renderer/types.js';
 import type { V2Store } from '../state.js';
-import { ScrollView, createScrollableScreen } from '../scroll-view.js';
-import { screenTitle, cardWrap, cardWidth, blank, kvLine, screenFooter, LEFT_PAD } from './screen-lib.js';
+import { ScrollView, createScrollableScreen } from '../scroll-view.js';import {
+  screenTitle, cardWrap, cardWidth, blank, kvLine, screenFooter, LEFT_PAD
+} from './screen-lib.js';
 
 export class HistoryScreen implements ScreenV2 {
   readonly id = 'history';

@@ -158,35 +158,78 @@ export class ScrollView {
       visible.push({ segments: [{ text: '' }] });
     }
 
-    // Clip each line horizontally
+    // Clip each line horizontally, preserving styled segments
     const clipped: Line[] = visible.map((line): Line => {
-      const text = line.segments.map(s => s.text).join('');
-      const clippedText = text.slice(this._scrollX, this._scrollX + viewW);
-      return { segments: [{ text: clippedText.padEnd(viewW) }] };
+      const newSegments: Array<{ text: string; style?: Record<string, unknown> }> = [];
+      let offset = 0;
+      for (const seg of line.segments) {
+        const segLen = seg.text.length;
+        const segStart = Math.max(0, this._scrollX - offset);
+        const segEnd = Math.min(segLen, this._scrollX + viewW - offset);
+        if (segStart < segEnd) {
+          const clippedSegText = seg.text.slice(segStart, segEnd);
+          newSegments.push({
+            text: clippedSegText,
+            style: seg.style as Record<string, unknown> | undefined,
+          });
+        }
+        offset += segLen;
+        if (offset >= this._scrollX + viewW) break;
+      }
+      if (newSegments.length === 0) {
+        return { segments: [{ text: ' '.repeat(viewW) }] };
+      }
+      // Pad to full viewport width
+      const totalText = newSegments.map(s => s.text).join('');
+      if (totalText.length < viewW) {
+        const pad = ' '.repeat(viewW - totalText.length);
+        if (newSegments[newSegments.length - 1].style) {
+          newSegments.push({ text: pad });
+        } else {
+          newSegments[newSegments.length - 1].text += pad;
+        }
+      } else if (totalText.length > viewW) {
+        let currentLen = 0;
+        for (let i = 0; i < newSegments.length; i++) {
+          const s = newSegments[i];
+          if (currentLen + s.text.length > viewW) {
+            s.text = s.text.slice(0, viewW - currentLen);
+            newSegments.splice(i + 1);
+            break;
+          }
+          currentLen += s.text.length;
+        }
+      }
+      return { segments: newSegments };
     });
 
-    // Add scrollbar if needed
-    if (this._showScrollbar && this._maxScrollY > 0) {
+    // Add scrollbar if needed (preserving styled segments)
+    if (this._showScrollbar && this._maxScrollY > 0 && viewW > 2) {
       const thumbHeight = Math.max(1, Math.floor((viewH / this._contentH) * viewH));
       const thumbPos = this._maxScrollY > 0
         ? Math.floor((this._scrollY / this._maxScrollY) * (viewH - thumbHeight))
         : 0;
+      const maxMainW = viewW - 1;
 
       for (let i = 0; i < viewH; i++) {
         const isThumb = i >= thumbPos && i < thumbPos + thumbHeight;
         const scrollChar = isThumb ? '█' : '░';
         if (clipped[i]) {
-          const existingText = clipped[i].segments[0]?.text ?? '';
-          // Add scrollbar if there's room
-          if (viewW > 2) {
-            const mainText = existingText.slice(0, viewW - 1);
-            clipped[i] = {
-              segments: [
-                { text: mainText },
-                { text: scrollChar, style: { dim: !isThumb } },
-              ],
-            };
+          const slicedSegments: Line['segments'] = [];
+          let remaining = maxMainW;
+          for (const seg of clipped[i].segments) {
+            if (remaining <= 0) break;
+            const take = seg.text.slice(0, remaining);
+            if (take.length > 0) {
+              slicedSegments.push(seg.style ? { text: take, style: seg.style } : { text: take });
+              remaining -= take.length;
+            }
           }
+          if (remaining > 0) {
+            slicedSegments.push({ text: ' '.repeat(remaining) });
+          }
+          slicedSegments.push({ text: scrollChar, style: { dim: !isThumb } });
+          clipped[i] = { segments: slicedSegments };
         }
       }
     }

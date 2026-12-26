@@ -190,8 +190,6 @@ export class AccessibilityManager {
   // ── Internal ──────────────────────────────────────────────────
 
   private _emitChange(): void {
-    this._eventBus.emit('theme-changed', {
-      themeName: this._state.flags.highContrast ? 'high-contrast' : 'default',
-    }, 'accessibility');
+    // Accessibility change tracked internally; no event broadcasting needed
   }
 }

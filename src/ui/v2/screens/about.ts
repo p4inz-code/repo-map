@@ -46,6 +46,8 @@ export class AboutScreen implements ScreenV2 {
       ...blank(),
       kvLine('Version', CLI_VERSION),
       kvLine('License', 'MIT'),
+      kvLine('Studio', 'P4inz Interactive Labs'),
+      kvLine('Copyright', '2025-2026 Atharva Patil | P4inz Interactive Labs'),
       kvLine('Engine', 'v3 (RuntimeManager + FrameGraph)'),
       ...blank(),
       { segments: [{ text: 'Press q to quit', style: { dim: true } }] },

@@ -12,6 +12,7 @@
 import type { RenderContext } from '../renderer/renderer.js';
 import type { Line } from '../renderer/types.js';
 import type { V2Store } from '../state.js';
+import type { NotificationSystem } from '../../v3/experience/notifications/system.js';
 import type { ColorToken } from '../theme/theme.js';
 
 // ─── Modal Layer ──────────────────────────────────────────────────
@@ -46,7 +47,6 @@ export class ModalLayer {
     const modalWidth = Math.min(50, w - 8);
     const modalHeight = Math.min(12, h - 8);
     const modalX = Math.floor((w - modalWidth) / 2);
-
     // Top border
     const sep = theme.glyph('separator');
     const topBorder = ' '.repeat(modalX) + '┌' + '─'.repeat(modalWidth - 2) + '┐';
@@ -94,16 +94,19 @@ export class ModalLayer {
 // ─── Notification Layer ───────────────────────────────────────────
 
 export class NotificationLayer {
-  private _store: V2Store;
+  private _notificationSystem?: NotificationSystem;
+  private _store?: V2Store;
   private _cachedLines: Line[] | null = null;
 
-  constructor(config: { store: V2Store }) {
+  constructor(config: { notificationSystem?: NotificationSystem; store?: V2Store }) {
+    this._notificationSystem = config.notificationSystem;
     this._store = config.store;
   }
 
   render(ctx: RenderContext): Line[] {
-    const state = this._store.getState();
-    const notifications = state.notifications.filter((n) => !n.dismissed);
+    const notifications = this._notificationSystem
+      ? this._notificationSystem.getState().visible
+      : (this._store?.getState().notifications ?? []);
     const w = ctx.width;
     const theme = ctx.theme;
 
@@ -168,7 +171,6 @@ export class NotificationLayer {
   }
 
   private _severityIcon(severity: string, theme: { glyph: (name: string) => string }): string {
-     
     switch (severity) {
       case 'success': return theme.glyph('check');
       case 'warning': return theme.glyph('warning');

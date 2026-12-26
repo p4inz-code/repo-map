@@ -68,41 +68,9 @@ export { LayerRenderer } from './renderer/renderer.js';
 export type { RenderContext, LayerRendererOptions } from './renderer/renderer.js';
 export type { Line, Segment, DirtyRect, RenderLayer } from './renderer/types.js';
 
-// Layout
-export { LayoutEngine } from './layout/engine.js';
-export type { FlexNode, FlexDirection, FlexAlignment, FlexJustify, DimensionSpec, ResolvedLayout } from './layout/types.js';
-export { fixed, auto, percent, grow, defaultConstraints, exactConstraints } from './layout/types.js';
-
-// Component
-export { Component } from './component/component.js';
-
-// Focus
-export { FocusManager } from './focus/manager.js';
-export type { FocusManagerOptions } from './focus/manager.js';
-
-// Resize
-export { ResizeManager } from './resize/manager.js';
-export type { ResizeCallback, ResizeManagerOptions, TerminalSize } from './resize/manager.js';
-
 // Theme
 export { getThemeV2 } from './theme/index.js';
 export type { ThemeV2, ColorToken, TextStyle, GlyphSet } from './theme/theme.js';
 
-// Animation
-export { AnimationScheduler } from './animation/scheduler.js';
-export type { AnimationDef, QueuedAnimation, TransitionDef, AnimationState, AnimationValueType, SchedulerStats } from './animation/types.js';
-
 // Core Types
-export type {
-  Size, Rect, Padding,
-  FlexDirection as CoreFlexDirection,
-  FlexAlignment as CoreFlexAlignment,
-  LayoutConstraints,
-  LayoutBox,
-  DirtyRect as CoreDirtyRect,
-  LayerDef,
-  FocusDirection,
-  EasingFn,
-  FrameStats,
-} from './types.js';
-export { padding, Easings } from './types.js';
+export type { EasingFn, FrameStats } from './types.js';

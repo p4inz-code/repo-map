@@ -26,7 +26,6 @@
  *   ├── AnimationScheduler (frame-based animations)
  *   ├── TransitionManager (screen transitions)
  *   ├── OverlayManager    (overlay stack, focus, dismiss)
- *   ├── FocusTree         (hierarchical focus system)
  *   ├── WorkspaceManager  (workspace state)
  *   ├── EventBus          (decoupled events)
  *   └── Render Loop       (setInterval-based frame pump)
@@ -69,7 +68,7 @@
 
 // ─── Imports ──────────────────────────────────────────────────────
 
-import type { ThemeV2 } from '../../v2/theme/theme.js';
+import type { ThemeV2, TextStyle } from '../../v2/theme/theme.js';
 import type { FrameGraphLayerId } from '../frame-graph/types.js';
 import type { FrameContext } from '../types.js';
 import { createInitialFrameTiming, evaluateBudget } from '../types.js';
@@ -83,9 +82,16 @@ import type { PipelineFrameStats } from '../pipeline/types.js';
 import { AnimationScheduler } from '../animation/scheduler.js';
 import { TransitionManager } from '../transition/manager.js';
 import { OverlayManager } from '../overlay/manager.js';
-import { FocusTree } from '../focus/tree.js';
 import { WorkspaceManager } from '../workspace/context.js';
 import { EventBus } from '../event-bus/bus.js';
+
+// ─── V3 Shared Systems ────────────────────────────────────────────
+
+import { LoadingManager } from '../experience/loading/manager.js';
+import { TaskManager } from '../terminal/tasks/manager.js';
+import { NotificationSystem } from '../experience/notifications/system.js';
+import { WorkspaceIndicators } from '../terminal/indicators/manager.js';
+import { RepositoryIdentity } from '../terminal/indicators/repository-identity.js';
 
 // ─── Constants ─────────────────────────────────────────────────────
 
@@ -144,14 +150,28 @@ export class RuntimeManager {
   /** Manages overlay stack (palette, search, notifications, modals). */
   readonly overlayManager: OverlayManager;
 
-  /** Hierarchical focus system. */
-  readonly focusTree: FocusTree;
-
   /** Centralized workspace state. */
   readonly workspaceManager: WorkspaceManager;
 
   /** Decoupled event system. */
   readonly eventBus: EventBus;
+
+  // ── V3 Shared Systems (managed here to eliminate duplication) ──
+
+  /** Loading manager for scan/analyze progress. */
+  readonly loadingManager: LoadingManager;
+
+  /** Background task manager. */
+  readonly taskManager: TaskManager;
+
+  /** Notification system. */
+  readonly notificationSystem: NotificationSystem;
+
+  /** Workspace indicators. */
+  readonly workspaceIndicators: WorkspaceIndicators;
+
+  /** Repository identity provider. */
+  readonly repositoryIdentity: RepositoryIdentity;
 
   // ── Configuration ─────────────────────────────────────────────
 
@@ -227,9 +247,15 @@ export class RuntimeManager {
     });
     this.transitionManager = new TransitionManager();
     this.overlayManager = new OverlayManager();
-    this.focusTree = new FocusTree();
     this.workspaceManager = new WorkspaceManager();
     this.eventBus = new EventBus();
+
+    // ── Create V3 Shared Systems (single ownership) ────────────
+    this.loadingManager = new LoadingManager(this.eventBus);
+    this.taskManager = new TaskManager(this.eventBus);
+    this.notificationSystem = new NotificationSystem(this.animationScheduler, this.eventBus);
+    this.workspaceIndicators = new WorkspaceIndicators();
+    this.repositoryIdentity = new RepositoryIdentity(this.eventBus);
   }
 
   // ── Lifecycle ─────────────────────────────────────────────────
@@ -242,7 +268,6 @@ export class RuntimeManager {
    */
   initialize(): void {
     if (this._initialized) return;
-
     this._log('[RuntimeManager] Initializing...');
 
     // Register all FrameGraph layers with the FrameBuilder
@@ -257,20 +282,14 @@ export class RuntimeManager {
     });
 
     // Wire event bus for overlay changes
-    this.overlayManager.onChange((state) => {
+    this.overlayManager.onChange((_state) => {
       // Mark overlay layers dirty when overlay state changes
       this._dirtyLayers.add('overlay');
       this._dirtyLayers.add('notifications');
       this._dirtyLayers.add('palette');
       this._dirtyLayers.add('search');
 
-      if (state.topmost) {
-        this.eventBus.emit('overlay-changed', {
-          overlayId: state.topmost.id,
-          visible: state.topmost.visible,
-          modal: state.topmost.modal,
-        }, 'runtime');
-      }
+      // Overlay state change handled locally by OverlayManager
     });
 
     // Wire workspace changes to event bus
@@ -316,9 +335,7 @@ export class RuntimeManager {
    * Start the render loop. The runtime begins pumping frames.
    */
   start(): void {
-    if (!this._initialized) {
-      this.initialize();
-    }
+    if (!this._initialized) { this.initialize(); }
     if (this._running) return;
 
     this._log('[RuntimeManager] Starting render loop...');
@@ -326,6 +343,10 @@ export class RuntimeManager {
     this._running = true;
     this._lastFrameTime = performance.now();
     this._frameNumber = 0;
+
+    if (process.stdout.isTTY) {
+      this._terminalWriter('\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H');
+    }
 
     // Start animation scheduler
     this.animationScheduler.start();
@@ -341,7 +362,6 @@ export class RuntimeManager {
    */
   stop(): void {
     if (!this._running) return;
-
     this._log('[RuntimeManager] Stopping render loop...');
 
     this._running = false;
@@ -359,7 +379,6 @@ export class RuntimeManager {
    */
   destroy(): void {
     if (this._destroyed) return;
-
     this._log('[RuntimeManager] Destroying...');
 
     this.stop();
@@ -367,6 +386,11 @@ export class RuntimeManager {
     this.animationScheduler.cancelAll();
     this.workspaceManager.clearSubscribers();
     this.eventBus.clearAll();
+
+    // Restore cursor visibility and exit alternate screen buffer.
+    if (process.stdout.isTTY) {
+      try { this._terminalWriter('\x1b[?25h\x1b[?1049l'); } catch { /* best-effort */ }
+    }
 
     this._destroyed = true;
     this._log('[RuntimeManager] Destroyed');
@@ -388,7 +412,7 @@ export class RuntimeManager {
     this.doubleBuffer.resize(width, height);
     this.requestFullRedraw();
 
-    this.eventBus.emit('resize', { width, height }, 'runtime');
+    // Resize event handled directly by process.stdout.on('resize')
   }
 
   /**
@@ -410,10 +434,13 @@ export class RuntimeManager {
   /**
    * Force one synchronous frame render.
    * Used for one-shot output screens that don't need a continuous render loop.
-   * Must be called after initialize(). Temporarily starts the loop if needed.
+   * Must be called after initialize().
+   * Automatically requests a full redraw so major content changes (scan complete,
+   * analysis finished) are written with clear-screen semantics.
    */
   syncFrame(): void {
     if (this._destroyed) return;
+    this._fullRedrawRequested = true; // Full redraw for major content changes
     const wasRunning = this._running;
     if (!wasRunning) {
       this._running = true;
@@ -480,7 +507,9 @@ export class RuntimeManager {
    * Main render tick — the heart of the runtime.
    */
   private _tick(): void {
-    if (!this._running || this._destroyed) return;
+    if (!this._running || this._destroyed) {
+      return;
+    }
 
     const tickStart = performance.now();
 
@@ -490,6 +519,7 @@ export class RuntimeManager {
     this._lastFrameTime = now;
     this._elapsedMs += dt;
     this._frameNumber++;
+    const fullRedraw = this._fullRedrawRequested;
 
     // Update smoothed FPS (exponential moving average)
     const instantFps = 1000 / dt;
@@ -504,8 +534,9 @@ export class RuntimeManager {
       timestamp: now,
     };
 
-    // ── 2. Update Animations & Transitions ───────────────────────
+    // ── 2. Update Animations, Transitions & Notifications ───────
     this.transitionManager.update(dt);
+    this.notificationSystem.update(dt);
 
     const activeTransition = this.transitionManager.current
       ? {
@@ -532,8 +563,6 @@ export class RuntimeManager {
     };
 
     // ── 4. Build FrameContext ────────────────────────────────────
-    const fullRedraw = this._fullRedrawRequested;
-
     const frameContext: FrameContext = {
       timing: { ...timing, frameTimeMs: 0 },
       width: this._width,
@@ -550,9 +579,15 @@ export class RuntimeManager {
 
     this._context = frameContext;
 
-    // ── 6. Build Frame (collect dirty layer content) ─────────────
+    // ── 5. Evaluate Frame Budget ─────────────────────────────────
+    evaluateBudget(0, this._maxFrameBudgetMs);
+
+    // ── 6. Build Frame (render all layers) ────────────────────────
+    // Always render all layers (dirtyOnly=false) so the diff engine
+    // produces correct incremental output. Without this, clean layers
+    // produce empty content that overwrites the terminal with blanks.
     const buildStart = performance.now();
-    const layerContents = this.frameBuilder.build(frameContext, !fullRedraw);
+    const layerContents = this.frameBuilder.build(frameContext, false);
     const buildMs = performance.now() - buildStart;
 
     // ── 7. Compose Layers ────────────────────────────────────────
@@ -565,10 +600,29 @@ export class RuntimeManager {
     );
     const composeMs = performance.now() - composeStart;
 
-    // ── 8. Write to Double Buffer ────────────────────────────────
-    for (let y = 0; y < composedFrame.textLines.length && y < this._height; y++) {
-      const text = composedFrame.textLines[y] ?? ' '.repeat(this._width);
-      this.doubleBuffer.writeString(0, y, text, '');
+    // ── 8. Write to Double Buffer with ANSI style codes ────────
+    // Store each cell's character AND its ANSI escape code so incremental
+    // diffs preserve colors, bold, dim, etc. Without this, every frame
+    // after the first full redraw loses all styling.
+    for (let y = 0; y < composedFrame.lines.length && y < this._height; y++) {
+      const line = composedFrame.lines[y];
+      if (!line) {
+        for (let x = 0; x < this._width; x++) {
+          this.doubleBuffer.write(x, y, ' ', '');
+        }
+        continue;
+      }
+      let x = 0;
+      for (const seg of line.segments) {
+        const ansiCode = this._styleToAnsi(seg.style);
+        for (let i = 0; i < seg.text.length && x < this._width; i++) {
+          this.doubleBuffer.write(x++, y, seg.text[i], ansiCode);
+        }
+      }
+      // Fill remaining cells with spaces (no style)
+      while (x < this._width) {
+        this.doubleBuffer.write(x++, y, ' ', '');
+      }
     }
 
     // ── 9. Diff & Generate Output ────────────────────────────────
@@ -588,27 +642,34 @@ export class RuntimeManager {
     const flushStart = performance.now();
 
     if (fullRedraw && composedFrame.textLines.length > 0) {
-      // Full redraw: write all lines
+      // Full redraw: write all lines in one atomic write without mid-frame \x1b[2J clear
+      // so the terminal never flashes blank between frames.
       const output = this.diffEngine.buildFullOutput(composedFrame.textLines);
       if (output) {
-        this._terminalWriter('\x1b[?25l'); // Hide cursor
-        this._terminalWriter('\x1b[H');    // Cursor to home
-        this._terminalWriter(output);
+        this._terminalWriter(`\x1b[?25l\x1b[H${output}`);
       }
-      this._fullRedrawRequested = false;
     } else if (diffResult.changes.length > 0) {
       const output = this.diffEngine.buildOutput(diffResult.changes);
       if (output) {
-        this._terminalWriter(output);
+        this._terminalWriter(`${output}\x1b[?25l`);
       }
     }
+    // Always reset fullRedraw after processing the frame, even if no
+    // content was produced. Without this, an empty frame would leave
+    // _fullRedrawRequested=true forever, causing every subsequent frame
+    // to attempt a full redraw (which would also produce no output).
+    this._fullRedrawRequested = false;
 
     const flushMs = performance.now() - flushStart;
 
     // ── 11. Swap Buffers ─────────────────────────────────────────
-    if (!fullRedraw) {
-      this.doubleBuffer.swap();
-    }
+    // Always swap after EVERY frame. Previously the swap was skipped after
+    // full redraw, which left the front buffer with stale content. This caused
+    // the NEXT frame's diff() to detect ALL cells as changed (front=old, back=new),
+    // producing a full frame of diffs every other frame.
+    // By always swapping, the front buffer always reflects what the terminal
+    // currently shows, so diff() only returns truly changed cells.
+    this.doubleBuffer.swap();
 
     // ── 12. Compute Actual Frame Time ────────────────────────────
     const frameTimeMs = performance.now() - tickStart;
@@ -637,6 +698,7 @@ export class RuntimeManager {
       frameTimeMs: stats.totalMs,
       fullRedraw: stats.fullRedraw,
       changedCells: stats.changedCells,
+      deltaTimeMs: dt,
     }, 'runtime');
 
     // Debug logging
@@ -677,5 +739,22 @@ export class RuntimeManager {
     if (this._debug) {
       process.stderr.write(`${message}\n`);
     }
+  }
+
+  /**
+   * Convert a TextStyle to its raw ANSI escape code string.
+   * The result is suitable for storing in the double buffer's style field
+   * so incremental diffs can emit the correct ANSI codes.
+   */
+  private _styleToAnsi(style?: TextStyle): string {
+    if (!style) return '';
+    const parts: string[] = [];
+    if (style.color) {
+      const code = this._theme.color(style.color);
+      if (code) parts.push(code);
+    }
+    if (style.bold) parts.push('\x1b[1m');
+    if (style.dim) parts.push('\x1b[2m');
+    return parts.join('');
   }
 }

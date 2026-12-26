@@ -32,7 +32,7 @@ export class StatusBarComponent {
     const isNarrow = w < 60;
 
     // ── Mode pill with color ─────────────────────────────────
-    const mode = state.palette.open
+    const mode = sb.paletteOpen
       ? 'PALETTE'
       : state.modal.visible
         ? 'MODAL'
@@ -70,23 +70,19 @@ export class StatusBarComponent {
     if (sb.memory > 0 && !isNarrow) rightParts.push(`MEM:${Math.round(sb.memory)}MB`);
     if (!isNarrow && h.clock) rightParts.push(h.clock);
 
-    // Hints — collapse on narrow
-    if (w >= 70) {
-      rightParts.push('?=Help');
-      if (w >= 90) rightParts.push('q=Quit');
-    }
-
+    // Hints are provided by V3 KeyboardDiscoverability (appended in controller)
     const rightStr = rightParts.length > 0 ? ` ${rightParts.join(' ')}` : '';
 
     // ── Assemble with clean spacing ──────────────────────────
-    const leftLen = leftStr.length;
-    const rightLen = rightStr.length;
-    const pad = Math.max(1, w - leftLen - rightLen);
-    const assembled = leftStr + ' '.repeat(pad) + rightStr;
+    // Build status bar as 2 segments: left content right-aligned, right content
+    const rightContent = rightStr.length > 0 ? rightStr : '';
 
     this._cachedLines = [
       {
-        segments: [{ text: assembled.slice(0, w), style: { dim: true } }],
+        segments: [
+          { text: leftStr.padEnd(w - rightContent.length), style: { dim: true } },
+          { text: rightContent, style: { dim: true } },
+        ],
       },
     ];
 

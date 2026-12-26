@@ -146,12 +146,6 @@ export class TaskManager {
     if (qIdx !== -1) this._queued.splice(qIdx, 1);
     this._processQueue();
 
-    this._eventBus.emit('error', {
-      message: `Task failed: ${task.label}`,
-      error: new Error(error),
-      suggestion: 'Check the task details for more information.',
-    }, 'tasks');
-
     return true;
   }
 

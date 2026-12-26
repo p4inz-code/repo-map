@@ -192,18 +192,7 @@ export {
   DEFAULT_PRIORITY,
 } from './overlay/types.js';
 
-// ─── Focus ────────────────────────────────────────────────────────
 
-export { FocusTree } from './focus/tree.js';
-export type {
-  FocusNode,
-  FocusTreeState,
-  FocusResult,
-  FocusPath,
-  FocusChangeEvent,
-  TabDirection,
-  ArrowDirection,
-} from './focus/types.js';
 
 // ─── Workspace ────────────────────────────────────────────────────
 
@@ -231,13 +220,10 @@ export {
   StartupTimeline,
   StartupBoot,
   RevealManager,
-  NavigationRouter,
   SidebarMotion,
-  CardAnimator,
   MetricAnimator,
   NotificationSystem,
   LoadingManager,
-  EmptyStateManager,
   ContextHintManager,
   PaletteUX,
   SearchUX,
@@ -250,13 +236,8 @@ export type {
   StartupOptions,
   RevealElement,
   RevealConfig,
-  NavigationEvent,
-  NavigationDirection,
   SidebarMotionState,
   SidebarMotionConfig,
-  CardAnimationConfig,
-  CardAnimationState,
-  CardAnimationType,
   AnimatedMetric,
   AnimatedHealthBar,
   AnimatedProgressBar,
@@ -268,7 +249,6 @@ export type {
   NotificationType,
   LoadingState,
   LoadingOperation,
-  EmptyState,
   ContextHint,
   ContextMode,
   PaletteCommand,
@@ -284,14 +264,8 @@ export type {
 
 export {
   DEFAULT_REVEAL_ELEMENTS,
-  autoSelectTransition,
-  TRANSITION_PRESETS,
-  SIDEBAR_SCREEN_ORDER,
-  DEFAULT_CARD_CONFIGS,
   healthColor,
   formatMetricValue,
-  EMPTY_STATES,
-  getEmptyState,
   CONTEXT_HINTS,
   detectContextMode,
   DEFAULT_PALETTE_COMMANDS,
@@ -371,14 +345,5 @@ export type {
   AnalysisFinishedPayload,
   SearchPayload,
   PalettePayload,
-  NotificationPayload,
-  NotificationDismissedPayload,
-  AnimationCompletedPayload,
-  ThemeChangedPayload,
-  FocusChangedPayload,
-  OverlayChangedPayload,
-  TransitionPayload,
-  ResizePayload,
   FrameRenderedPayload,
-  ErrorPayload,
 } from './event-bus/types.js';

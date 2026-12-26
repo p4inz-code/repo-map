@@ -209,6 +209,8 @@ export interface FrameRenderedPayload {
   readonly fullRedraw: boolean;
   /** Number of changed cells. */
   readonly changedCells: number;
+  /** Elapsed time since previous frame in ms. */
+  readonly deltaTimeMs?: number;
 }
 
 /**

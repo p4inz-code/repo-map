@@ -91,7 +91,7 @@ export class TreeView {
     const result: FlatNode[] = [];
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
-      const isLast = i === nodes.length - 1;
+      const _isLast = i === nodes.length - 1;
       const hasChildren = node.children && node.children.length > 0;
       const isExpanded = this._expandedIds.has(node.id);
 
@@ -104,7 +104,7 @@ export class TreeView {
         icon: node.icon,
         color: node.color ?? 'text',
         guide: prefix,
-        isLast,
+        isLast: _isLast,
         isSelected: node.id === this._selectedId,
         badge: node.badge,
         badgeColor: node.badgeColor,
@@ -112,7 +112,7 @@ export class TreeView {
       result.push(flatNode);
 
       if (hasChildren && isExpanded) {
-        const childPrefix = prefix + (isLast ? '  ' : ' │');
+        const childPrefix = prefix + (_isLast ? '  ' : ' │');
         const children = this._flatten(node.children!, depth + 1, childPrefix);
         result.push(...children);
       }

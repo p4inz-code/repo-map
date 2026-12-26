@@ -64,6 +64,15 @@ export class StartupBoot {
   /** Frame subscription for updating the timeline. */
   private _frameUnsub: (() => void) | null = null;
 
+  /** Current glow intensity (0..1) read by renderer for logo pulse. */
+  private _glowIntensity: number = 0;
+
+  /** Current reveal progress of the startup frame (0..1). */
+  private _revealProgress: number = 0;
+
+  /** Version fade progress (0..1) for version string animation. */
+  private _versionFadeProgress: number = 0;
+
   constructor(
     runtime: RuntimeManager,
     scheduler: AnimationScheduler,
@@ -117,10 +126,18 @@ export class StartupBoot {
 
       // Advance the timeline each frame
       // Use the runtime's frame pipeline by subscribing to render events
-      const sub = this._eventBus.on('frame-rendered', () => {
+      const sub = this._eventBus.on('frame-rendered', (msg) => {
         if (this._running && !this._completed) {
-          const dt = 16; // Approximate frame time
+          const dt = msg.payload.deltaTimeMs ?? 16;
           this._timeline.update(dt);
+
+          // Mark layers dirty to ensure continuous rendering during startup.
+          // The render loop always renders all layers, but marking dirty
+          // here is an additional safety net for any system that checks
+          // dirty flags in FrameContext.dirtyLayers.
+          this._runtime.markDirty('workspace');
+          this._runtime.markDirty('header');
+          this._runtime.markDirty('background');
 
           // Register per-stage animations based on current stage
           this._updateStageAnimations();
@@ -164,6 +181,21 @@ export class StartupBoot {
     return this._completed;
   }
 
+  /** Get the current glow intensity for logo rendering (0..1). */
+  get glowIntensity(): number {
+    return this._glowIntensity;
+  }
+
+  /** Get the current startup reveal progress (0..1). */
+  get revealProgress(): number {
+    return this._revealProgress;
+  }
+
+  /** Get the version fade progress (0..1) for version string dimming. */
+  get versionFadeProgress(): number {
+    return this._versionFadeProgress;
+  }
+
   /** Get the underlying timeline. */
   get timeline(): StartupTimeline {
     return this._timeline;
@@ -179,6 +211,18 @@ export class StartupBoot {
     const stage = this._timeline.currentStage;
     if (!stage) return;
 
+    // Start the logo glow animation when the logo-glow stage begins.
+    // The method is idempotent — it checks if the animation is already running.
+    if (stage.id === 'logo-glow') {
+      this._startGlowAnimation();
+    }
+    if (stage.id === 'version-fade') {
+      this._startVersionFadeAnimation();
+    }
+    if (stage.id === 'dashboard-fade') {
+      this._startDashboardRevealAnimation();
+    }
+
     // Cancel animations from previous stages
     // (Keep them if they're still running — the scheduler handles this)
   }
@@ -188,21 +232,65 @@ export class StartupBoot {
    * Creates an opacity pulse that loops.
    */
   private _startGlowAnimation(): void {
+    if (this._activeAnimationIds.includes('boot-logo-glow')) return;
     const anim = this._scheduler.animate({
       id: 'boot-logo-glow',
       duration: this._findStageDuration('logo-glow', 600),
       from: 0.3,
       to: 1.0,
       easing: easeOutCubic,
-      onTick: () => {
-        // The logo layer renderer reads this value from the animation
-        // or the runtime can mark layers dirty
-        this._runtime.markDirty('background');
+      onTick: (value) => {
+        // Store the current glow value for the renderer to read
+        this._glowIntensity = value;
+        this._runtime.markDirty('workspace');
         this._runtime.markDirty('header');
       },
     });
     this._activeAnimationIds.push(anim.id);
   }
+
+  /**
+   * Register a version fade-in animation.
+   * Stores the fade value for the renderer to read.
+   */
+  private _startVersionFadeAnimation(): void {
+    if (this._activeAnimationIds.includes('boot-version-fade')) return;
+    const anim = this._scheduler.animate({
+      id: 'boot-version-fade',
+      duration: this._findStageDuration('version-fade', 300),
+      from: 0,
+      to: 1,
+      easing: easeOutCubic,
+      onTick: (value) => {
+        this._versionFadeProgress = value;
+        this._runtime.markDirty('workspace');
+      },
+    });
+    this._activeAnimationIds.push(anim.id);
+  }
+
+  /**
+   * Register a dashboard reveal animation for the final stage transition.
+   * During this stage, revealProgress goes from 0→1, causing the startup
+   * frame content to dim/fade out just before the dashboard appears.
+   */
+  private _startDashboardRevealAnimation(): void {
+    if (this._activeAnimationIds.includes('boot-dashboard-reveal')) return;
+    const anim = this._scheduler.animate({
+      id: 'boot-dashboard-reveal',
+      duration: this._findStageDuration('dashboard-fade', 300),
+      from: 0,
+      to: 1,
+      easing: easeOutCubic,
+      onTick: (value) => {
+        this._revealProgress = value;
+        this._runtime.markDirty('workspace');
+      },
+    });
+    this._activeAnimationIds.push(anim.id);
+  }
+
+
 
   /**
    * Find a stage's estimated duration by ID.

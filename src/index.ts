@@ -46,8 +46,25 @@ export async function run(argv: string[]): Promise<string> {
 
   const projectLabel = path.basename(rootPath);
 
-  // Create UISession for progress and output UI
-  const ui = createUISession({ color: options.color !== false });
+  // Create UISession for progress and output UI (suppress TUI progress when piping machine-readable output)
+  const quietNonTty = (options.format === 'json' || options.tree) && !process.stderr.isTTY;
+  const ui = quietNonTty
+    ? {
+        startScanning: () => () => {},
+        finishScanning: () => {},
+        startAnalyzing: () => {},
+        finishAnalyzing: () => {},
+        renderCompletion: () => {},
+        renderStats: () => {},
+        renderSuggest: () => {},
+        renderHelp: () => {},
+        reportError: (msg: string) => { process.stderr.write(`Error: ${msg}\n`); },
+        setAnalysisData: () => {},
+        setTreeData: () => {},
+        runInteractiveWorkspace: () => undefined,
+        close: () => {},
+      }
+    : createUISession({ color: options.color !== false });
 
   try {
     // 1. Scan with progress UI
@@ -91,6 +108,24 @@ export async function run(argv: string[]): Promise<string> {
 
     // ── Interactive workspace mode ──────────────────────────
     if (options.interactive) {
+      if (!process.stdin.isTTY || !process.stdout.isTTY) {
+        // Non-TTY: fall back to non-interactive full output
+        ui.close();
+        const output =
+          options.format === 'json'
+            ? formatJson(analysis)
+            : formatMarkdown(analysis);
+        if (options.output) {
+          await fs.mkdir(path.dirname(options.output), { recursive: true });
+          await fs.writeFile(options.output, output, 'utf-8');
+          ui.close();
+          process.stderr.write('Interactive mode requires a terminal. Output written to ' + options.output + '\n');
+          return 'Output written to ' + options.output;
+        }
+        ui.close();
+        process.stderr.write('Interactive mode requires a terminal. Running in non-interactive mode.\n');
+        return output;
+      }
       const rootNode = buildTreeNodeData(scanResult.files);
       if (rootNode) {
         ui.setTreeData(rootNode);

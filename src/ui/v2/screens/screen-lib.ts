@@ -64,16 +64,17 @@ export function screenTitle(theme: ThemeV2, icon: string, title: string, subtitl
 // SECTION HEADER (Phase A)
 // ═══════════════════════════════════════════════════════════════════
 
-const SEP_WIDTH = 36;
-
 /** Render a section header with icon, title, and separator. */
 export function sectionHeader(theme: ThemeV2, title: string, icon?: string, color?: ColorToken): Line[] {
   const iconStr = icon ? `${theme.glyph(icon)} ` : '';
   const sep = theme.glyph('separator');
+  // Use a separator width that fits all breakpoints: 24 fits 30-char compact cards
+  // and is still visible in 60-char wide cards.
+  const sepW = 24;
   return [
     { segments: [{ text: '' }] },
     { segments: [{ text: `${' '.repeat(LEFT_PAD)}${iconStr}${title}`, style: { bold: true, color: color ?? 'primary' as ColorToken } }] },
-    { segments: [{ text: `${' '.repeat(LEFT_PAD)}${sep.repeat(SEP_WIDTH)}`, style: { dim: true } }] },
+    { segments: [{ text: `${' '.repeat(LEFT_PAD)}${sep.repeat(sepW)}`, style: { dim: true } }] },
   ];
 }
 
@@ -84,8 +85,9 @@ export function sectionHeader(theme: ThemeV2, title: string, icon?: string, colo
 /** Render a separator line across the screen. */
 export function sectionDivider(theme: ThemeV2, width?: number): Line[] {
   const sep = theme.glyph('separator');
-  const w = width ?? SEP_WIDTH;
-  return [{ segments: [{ text: `${' '.repeat(LEFT_PAD)}${sep.repeat(w)}`, style: { dim: true } }] }];
+  const w = width ?? 24;
+  const clamped = Math.max(8, Math.min(w, 50));
+  return [{ segments: [{ text: `${' '.repeat(LEFT_PAD)}${sep.repeat(clamped)}`, style: { dim: true } }] }];
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -255,43 +257,54 @@ export interface MetricItem {
  * │ ◆ 420        │ │ ▾ 12         │
  * │ FILES    ↑12%│ │ DIRS         │
  * └──────────────┘ └──────────────┘
+ *
+ * Uses theme.round borders so it follows the global styling.
  */
 export function metricRow(theme: ThemeV2, items: MetricItem[], width?: number): Line[] {
   const totalW = width ?? 78;
   const itemW = Math.floor((totalW - LEFT_PAD - RIGHT_PAD) / items.length);
   const lines: Line[] = [];
+  const b = theme.border('round');
 
   // Top borders
-  const topParts = items.map(() => '╭' + '─'.repeat(itemW - 2) + '╮');
+  const topParts = items.map(() => b.tl + b.h.repeat(itemW - 2) + b.tr);
   lines.push({ segments: [{ text: `${' '.repeat(LEFT_PAD)}${topParts.join('')}` }] });
 
-  // Value rows (icon + value + trend)
+  // Value rows (icon + value + trend) — centered within each card
   const valParts = items.map((m) => {
     const icon = theme.glyph(m.icon);
     const trendIcon = m.trend === 'up' ? '↑' : m.trend === 'down' ? '↓' : '';
     const trendStr = trendIcon ? ` ${trendIcon}` : '';
     const val = `${icon} ${m.value}${trendStr}`;
-    return `│ ${pad(val, itemW - 4)} │`;
+    // Center the value within the card
+    const innerW = itemW - 4;
+    const valPad = Math.max(0, Math.floor((innerW - val.length) / 2));
+    const centeredVal = ' '.repeat(valPad) + val;
+    return `${b.v} ${centeredVal.padEnd(innerW)} ${b.v}`;
   });
   lines.push({ segments: [{ text: `${' '.repeat(LEFT_PAD)}${valParts.join('')}`, style: { bold: true } }] });
 
-  // Label rows (label + delta)
+  // Label rows (label + delta) — centered below the value
   const labelParts = items.map((m) => {
     const deltaStr = m.delta ? ` ${m.delta}` : '';
-    return `│ ${pad(m.label.toUpperCase() + deltaStr, itemW - 4)} │`;
+    const label = m.label.toUpperCase() + deltaStr;
+    const innerW = itemW - 4;
+    const lblPad = Math.max(0, Math.floor((innerW - label.length) / 2));
+    const centeredLabel = ' '.repeat(lblPad) + label;
+    return `${b.v} ${centeredLabel.padEnd(innerW)} ${b.v}`;
   });
   lines.push({ segments: [{ text: `${' '.repeat(LEFT_PAD)}${labelParts.join('')}`, style: { dim: true } }] });
 
   // Optional subtitles
   if (items.some(m => m.subtitle)) {
     const subParts = items.map((m) => {
-      return `│ ${pad(m.subtitle ?? '', itemW - 4)} │`;
+      return `${b.v} ${pad(m.subtitle ?? '', itemW - 4)} ${b.v}`;
     });
     lines.push({ segments: [{ text: `${' '.repeat(LEFT_PAD)}${subParts.join('')}`, style: { dim: true } }] });
   }
 
   // Bottom borders
-  const botParts = items.map(() => '╰' + '─'.repeat(itemW - 2) + '╯');
+  const botParts = items.map(() => b.bl + b.h.repeat(itemW - 2) + b.br);
   lines.push({ segments: [{ text: `${' '.repeat(LEFT_PAD)}${botParts.join('')}` }] });
 
   return lines;
@@ -404,6 +417,7 @@ export function gauge(theme: ThemeV2, value: number, max: number = 100, label?: 
 /** Render a row of badge pills. */
 export function badgeRow(theme: ThemeV2, items: { text: string; color?: ColorToken; icon?: string }[]): Line[] {
   const lines: Line[] = [];
+  // Render each badge as [label] with color
   const badges = items.map((b) => {
     const icon = b.icon ? `${theme.glyph(b.icon)} ` : '';
     return `${icon}${b.text}`;
@@ -460,11 +474,12 @@ export function kvCard(theme: ThemeV2, items: { key: string; value: string; dim?
 
 /** Render a screen footer separator. */
 export function screenFooter(theme: ThemeV2, width?: number): Line[] {
-  const w = width ?? SEP_WIDTH;
+  const w = width ?? 24;
   const sep = theme.glyph('separator');
+  const clamped = Math.max(8, Math.min(w, 50));
   return [
     { segments: [{ text: '' }] },
-    { segments: [{ text: `${' '.repeat(LEFT_PAD)}${sep.repeat(w)}`, style: { dim: true } }] },
+    { segments: [{ text: `${' '.repeat(LEFT_PAD)}${sep.repeat(clamped)}`, style: { dim: true } }] },
   ];
 }
 

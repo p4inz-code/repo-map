@@ -95,7 +95,7 @@ export class RevealManager {
    * Update reveal progress. Called each frame.
    *
    * @param dt - Delta time in milliseconds.
-   * @param _now - Current timestamp (performance.now()); kept for callers.
+   * @param now - Current timestamp (performance.now()).
    */
   update(dt: number, _now: number = performance.now()): void {
     if (!this._running || this._completed) return;

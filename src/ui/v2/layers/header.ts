@@ -9,6 +9,7 @@
 import type { RenderContext } from '../renderer/renderer.js';
 import type { Line } from '../renderer/types.js';
 import type { V2Store } from '../state.js';
+import type { ColorToken } from '../theme/theme.js';
 
 export interface HeaderConfig {
   store: V2Store;
@@ -35,9 +36,6 @@ export class HeaderComponent {
     const isMedium = w >= 80 && w < 100;
 
     // ── Left: Repo icon + name + branch + mode badge ─────────
-    const repoIcon = g('repo');
-    const name = `${repoIcon} ${h.projectName}`;
-
     // Git branch badge
     const branchStr = h.gitBranch && !isNarrow
       ? ` ${g('branch')} ${h.gitBranch}`
@@ -48,26 +46,22 @@ export class HeaderComponent {
       ? ` ${g('bullet')} ${h.currentMode}`
       : '';
 
-    // ── Center: Path + health score + badges ─────────────────
-    const centerParts: string[] = [];
-    if (h.currentPath && !isNarrow && !isMedium) {
-      centerParts.push(h.currentPath);
-    }
+    // ── Health score segment with actual color ────────────────
+    let healthScoreSegment = '';
+    let healthScoreColor: ColorToken | undefined;
     if (analysis) {
       const health = analysis.intelligence.health.overall;
       if (!isNarrow) {
-        centerParts.push(`${g('heart')} ${health}`);
+        healthScoreSegment = `${g('heart')} ${health}`;
+        healthScoreColor = health >= 80 ? 'success' : health >= 50 ? 'warning' : 'error';
       }
     }
-    if (analysis && !isNarrow) {
-      const totalFiles = analysis.stats.totalFiles;
-      centerParts.push(`${totalFiles} files`);
-    }
-    const centerStr = centerParts.length > 0
-      ? ` ${g('bullet')} ${centerParts.join(` ${g('bullet')} `)}`
-      : '';
 
-    // ── Right: FPS, memory, clock, version ───────────────────
+    // ── Assemble with exact spacing ──────────────────────────
+    const sep = g('separator');
+    const repoIconGlyph = g('repo');
+
+    // Build right-side parts (FPS, clock, terminal size)
     const rightParts: string[] = [];
     if (h.fps > 0 && !isNarrow) {
       rightParts.push(`FPS:${Math.round(h.fps)}`);
@@ -76,23 +70,81 @@ export class HeaderComponent {
     if (!isNarrow && h.terminalSize) rightParts.push(h.terminalSize);
     const rightStr = rightParts.length > 0 ? ` ${rightParts.join(' ')}` : '';
 
-    // ── Assemble with exact spacing ──────────────────────────
-    const leftFull = `${name}${branchStr}${modeTag}${centerStr}`;
-    const totalLen = leftFull.length + rightStr.length;
-    const padLen = Math.max(1, w - totalLen);
-    const fullLine = `${leftFull}${' '.repeat(padLen)}${rightStr}`;
+    // Build center parts — health score gets its own styled segment
+    // so the color (success/warning/error) is actually rendered via ANSI.
+    interface CenterPart { text: string; color?: ColorToken }
+    const centerParts: CenterPart[] = [];
+    if (h.currentPath && !isNarrow && !isMedium) {
+      centerParts.push({ text: h.currentPath });
+    }
+    if (healthScoreSegment && healthScoreColor) {
+      centerParts.push({ text: healthScoreSegment, color: healthScoreColor });
+    } else if (healthScoreSegment) {
+      centerParts.push({ text: healthScoreSegment });
+    }
+    if (analysis && !isNarrow) {
+      const totalFiles = analysis.stats.totalFiles;
+      centerParts.push({ text: `${totalFiles} files` });
+    }
+
+    // ── Split into styled segments ───────────────────────────
+    const repoIconSegment = `${repoIconGlyph} `;
+    const nameSegment = h.projectName;
+    const branchModeStr = `${branchStr}${modeTag}`;
+    // Build middleStr: bullet-separated text for all center parts.
+    // This is used for width calculations in both narrow and wide branches.
+    const middleStrs = centerParts.map(p => p.text);
+    const middleStr = middleStrs.length > 0
+      ? ` ${g('bullet')} ${middleStrs.join(` ${g('bullet')} `)}`
+      : '';
 
     // ── Divider line ─────────────────────────────────────────
-    const sep = g('separator');
-
-    this._cachedLines = [
-      {
-        segments: [{ text: fullLine.slice(0, w), style: {} }],
-      },
-      {
-        segments: [{ text: sep.repeat(w), style: { dim: true } }],
-      },
-    ];
+    // Check if we have room to split into segments (w > repoIcon + name + rightStr)
+    const minLenForSplit = repoIconSegment.length + nameSegment.length + rightStr.length;
+    if (minLenForSplit + 4 < w) {
+      // We have room for a multi-segment header with health score color
+      // Include branchModeStr in leftFull so right-alignment padding is correct
+      const leftFull = `${repoIconSegment}${nameSegment}${branchModeStr}${middleStr}`;
+      const padAfterName = Math.max(1, w - leftFull.length - rightStr.length);
+      // Build middle segments with health score color if available
+      const middleSegments: Array<{ text: string; style?: Record<string, unknown> }> = [];
+      if (branchModeStr) {
+        middleSegments.push({ text: branchModeStr });
+      }
+      if (middleStrs.length > 0) {
+        const sepGlyph = g('bullet');
+        for (let i = 0; i < centerParts.length; i++) {
+          const p = centerParts[i];
+          middleSegments.push({ text: ` ${sepGlyph} ${p.text}`, style: p.color ? { color: p.color } : undefined });
+        }
+      }
+      this._cachedLines = [
+        {
+          segments: [
+            { text: repoIconSegment, style: { color: 'primary', bold: true } },
+            { text: nameSegment, style: { bold: true } },
+            ...middleSegments,
+            { text: ' '.repeat(padAfterName) + rightStr, style: { dim: true } },
+          ],
+        },
+        {
+          segments: [{ text: sep.repeat(w), style: { dim: true } }],
+        },
+      ];
+    } else {
+      // Narrow terminal: single segment with all content included
+      const narrowContent = `${repoIconSegment}${nameSegment}${branchModeStr}${middleStr}`;
+      const padLen = Math.max(1, w - narrowContent.length - rightStr.length);
+      const fullLine = `${narrowContent}${' '.repeat(padLen)}${rightStr}`;
+      this._cachedLines = [
+        {
+          segments: [{ text: fullLine.slice(0, w), style: {} }],
+        },
+        {
+          segments: [{ text: sep.repeat(w), style: { dim: true } }],
+        },
+      ];
+    }
 
     return this._cachedLines;
   }

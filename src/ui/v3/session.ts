@@ -38,12 +38,7 @@ import { WorkspaceController } from './workspace/controller.js';
 
 // ─── V3 System Imports ───────────────────────────────────────────
 
-import { LoadingManager } from './experience/loading/manager.js';
-import { TaskManager } from './terminal/tasks/manager.js';
 import { ContextHintManager } from './experience/context-hints/manager.js';
-import { WorkspaceIndicators } from './terminal/indicators/manager.js';
-import { RepositoryIdentity } from './terminal/indicators/repository-identity.js';
-import { NotificationSystem } from './experience/notifications/system.js';
 import { ExportManager } from './terminal/export/manager.js';
 
 // ─── Types (mirror of the public interface, avoids circular import) ──
@@ -67,12 +62,7 @@ export class UISessionV3 {
   private _closed: boolean = false;
 
   // ── V3 Systems ──────────────────────────────────────────────────
-  private readonly _loadingManager: LoadingManager;
-  private readonly _taskManager: TaskManager;
   private readonly _contextHints: ContextHintManager;
-  private readonly _indicators: WorkspaceIndicators;
-  private readonly _repositoryIdentity: RepositoryIdentity;
-  private readonly _notificationSystem: NotificationSystem;
   private readonly _exportManager: ExportManager;
 
   /** Track the current scan task ID for progress updates. */
@@ -89,16 +79,10 @@ export class UISessionV3 {
     this._runtime = new RuntimeManager(theme, { width, height, autoStart: false, debug: false });
 
     // ── Initialize V3 Systems ────────────────────────────────────
-    this._loadingManager = new LoadingManager(this._runtime.eventBus);
-    this._taskManager = new TaskManager(this._runtime.eventBus);
     this._contextHints = new ContextHintManager(this._runtime.eventBus);
-    this._indicators = new WorkspaceIndicators();
-    this._repositoryIdentity = new RepositoryIdentity(this._runtime.eventBus);
-    this._notificationSystem = new NotificationSystem(
-      this._runtime.animationScheduler,
-      this._runtime.eventBus,
-    );
     this._exportManager = new ExportManager(this._runtime.eventBus);
+
+    // Shared V3 systems live on RuntimeManager — accessed via this._runtime.*
 
     // Register workspace layer renderer — produces all screen content
     this._runtime.frameGraph.setRenderer('workspace', (ctx: FrameContext) => {
@@ -122,12 +106,12 @@ export class UISessionV3 {
     this._projectName = projectName;
 
     // ── Wire V3 Systems ──────────────────────────────────────────
-    this._loadingManager.startOperation('scanning');
-    this._indicators.setActive('loading', true);
+    this._runtime.loadingManager.startOperation('scanning');
+    this._runtime.workspaceIndicators.setActive('loading', true);
     this._contextHints.setMode('scanning');
 
     // Create a background task for the scan
-    this._scanTaskId = this._taskManager.createTask({
+    this._scanTaskId = this._runtime.taskManager.createTask({
       id: 'scan-repository',
       label: `Scanning ${projectName}`,
       description: 'Walking file tree to discover project structure',
@@ -135,10 +119,10 @@ export class UISessionV3 {
       priority: 10,
       cancellable: false,
     });
-    this._taskManager.startTask(this._scanTaskId);
+    this._runtime.taskManager.startTask(this._scanTaskId);
 
     // Update repository identity with project name
-    this._repositoryIdentity.setMetadata({
+    this._runtime.repositoryIdentity.setMetadata({
       projectName,
       healthScore: 0,
       fileCount: 0,
@@ -159,7 +143,7 @@ export class UISessionV3 {
       const { files, dirs } = progress;
 
       // Update V3 systems with REAL progress
-      this._loadingManager.updateProgress(
+      this._runtime.loadingManager.updateProgress(
         -1, // Indeterminate — we don't know total files upfront
         `Found ${files.toLocaleString()} files`,
         { files, dirs, operation: 'file-walk' },
@@ -168,7 +152,7 @@ export class UISessionV3 {
       // Update repository identity with real counts (throttled to every 50 files)
       if (files - lastMetadataUpdate >= 50 || files === 0) {
         lastMetadataUpdate = files;
-        this._repositoryIdentity.setMetadata({
+        this._runtime.repositoryIdentity.setMetadata({
           projectName,
           fileCount: files,
           directoryCount: dirs,
@@ -185,14 +169,14 @@ export class UISessionV3 {
 
   finishScanning(files: number, dirs: number): void {
     // ── Complete V3 Systems ───────────────────────────────────────
-    this._loadingManager.completeOperation(
+    this._runtime.loadingManager.completeOperation(
       `Scanned ${files.toLocaleString()} files across ${dirs.toLocaleString()} directories`,
     );
     if (this._scanTaskId) {
-      this._taskManager.completeTask(this._scanTaskId);
+      this._runtime.taskManager.completeTask(this._scanTaskId);
       this._scanTaskId = null;
     }
-    this._indicators.setActive('loading', false);
+    this._runtime.workspaceIndicators.setActive('loading', false);
     this._contextHints.setMode('browsing');
 
     // Emit EventBus event
@@ -203,7 +187,7 @@ export class UISessionV3 {
     }, 'session');
 
     // Show meaningful completion message
-    this._notificationSystem.success(
+    this._runtime.notificationSystem.success(
       `Scanned ${files.toLocaleString()} files across ${dirs.toLocaleString()} directories`
     );
     this._screenBuilder = () => [{
@@ -218,15 +202,15 @@ export class UISessionV3 {
 
   startAnalyzing(): void {
     // ── Wire V3 Systems ──────────────────────────────────────────
-    this._loadingManager.startOperation('analyzing', {
+    this._runtime.loadingManager.startOperation('analyzing', {
       totalFiles: undefined,
       operation: 'architecture-analysis',
     });
-    this._indicators.setActive('loading', true);
+    this._runtime.workspaceIndicators.setActive('loading', true);
     this._contextHints.setMode('analyzing');
 
     // Create a background task for analysis
-    this._analysisTaskId = this._taskManager.createTask({
+    this._analysisTaskId = this._runtime.taskManager.createTask({
       id: 'analyze-repository',
       label: 'Analyzing repository',
       description: 'Analyzing dependencies, architecture patterns, and code quality',
@@ -234,7 +218,7 @@ export class UISessionV3 {
       priority: 10,
       cancellable: false,
     });
-    this._taskManager.startTask(this._analysisTaskId);
+    this._runtime.taskManager.startTask(this._analysisTaskId);
 
     // Show meaningful analyzing message
     this._screenBuilder = () => [{
@@ -249,14 +233,14 @@ export class UISessionV3 {
 
   finishAnalyzing(elapsed: number): void {
     // ── Complete V3 Systems ───────────────────────────────────────
-    this._loadingManager.completeOperation(
+    this._runtime.loadingManager.completeOperation(
       `Analysis complete in ${elapsed.toFixed(1)}s`,
     );
     if (this._analysisTaskId) {
-      this._taskManager.completeTask(this._analysisTaskId);
+      this._runtime.taskManager.completeTask(this._analysisTaskId);
       this._analysisTaskId = null;
     }
-    this._indicators.setActive('loading', false);
+    this._runtime.workspaceIndicators.setActive('loading', false);
     this._contextHints.setMode('browsing');
 
     // Emit analysis-finished event
@@ -267,7 +251,7 @@ export class UISessionV3 {
     }, 'session');
 
     // Show meaningful completion message
-    this._notificationSystem.success(
+    this._runtime.notificationSystem.success(
       `Analysis complete in ${elapsed.toFixed(1)}s`
     );
     this._screenBuilder = () => [{
@@ -284,7 +268,7 @@ export class UISessionV3 {
     // Wire ExportManager for the export workflow (Phase H)
     if (outputPath) {
       this._contextHints.setMode('exporting');
-      this._indicators.setActive('tasks', true);
+      this._runtime.workspaceIndicators.setActive('tasks', true);
 
       const format: ExportFormat = outputPath.endsWith('.json') ? 'json' : 'markdown';
 
@@ -315,11 +299,11 @@ export class UISessionV3 {
         outputPath,
         fileName: 'repo-map-analysis',
       }).then(() => {
-        this._notificationSystem.success(`Analysis exported to ${outputPath}`);
+        this._runtime.notificationSystem.success(`Analysis exported to ${outputPath}`);
       }).catch(() => {
-        this._notificationSystem.error(`Export failed for ${outputPath}`);
+        this._runtime.notificationSystem.error(`Export failed for ${outputPath}`);
       }).finally(() => {
-        this._indicators.setActive('tasks', false);
+        this._runtime.workspaceIndicators.setActive('tasks', false);
         this._contextHints.setMode('browsing');
       });
     }
@@ -353,6 +337,17 @@ export class UISessionV3 {
     // Create the persistent workspace controller — created ONCE, never recreated.
     // The workspace controller takes ownership of the RuntimeManager render loop.
     this._workspaceController = new WorkspaceController(this._runtime, this._runtime.theme);
+
+    // Propagate any analysis data that was set BEFORE the workspace controller existed.
+    // This is the critical bridge: src/index.ts calls setAnalysisData() BEFORE
+    // runInteractiveWorkspace(), so the data is stored in WorkspaceManager but NOT
+    // in the WorkspaceController's V2Store (which all V2 screens read from).
+    // Without this, every screen shows "No analysis data" — an empty workspace.
+    const storedAnalysis = this._runtime.workspaceManager.getContext().analysis;
+    if (storedAnalysis) {
+      this._workspaceController.setAnalysisData(storedAnalysis);
+    }
+
     return this._workspaceController.closed;
   }
 
@@ -371,9 +366,9 @@ export class UISessionV3 {
   }
 
   reportError(message: string, suggestion?: string): void {
-    this._loadingManager.failOperation(message);
+    this._runtime.loadingManager.failOperation(message);
     this._contextHints.setMode('error');
-    this._indicators.setActive('loading', false);
+    this._runtime.workspaceIndicators.setActive('loading', false);
 
     if (this._workspaceController) {
       // Route error to workspace error screen with message

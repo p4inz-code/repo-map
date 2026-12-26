@@ -87,6 +87,12 @@ export class SearchUX {
    * Deactivate search mode.
    */
   deactivate(): void {
+    // Cancel any pending debounce timer — no async work survives deactivation
+    if (this._debounceTimer) {
+      clearTimeout(this._debounceTimer);
+      this._debounceTimer = null;
+    }
+
     this._setState({
       active: false,
       query: '',
@@ -213,6 +219,12 @@ export class SearchUX {
 
   /** Reset the search UX. */
   reset(): void {
+    // Cancel any pending debounce timer — no async work survives reset
+    if (this._debounceTimer) {
+      clearTimeout(this._debounceTimer);
+      this._debounceTimer = null;
+    }
+
     this._state = {
       active: false,
       query: '',

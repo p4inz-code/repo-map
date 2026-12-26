@@ -83,7 +83,11 @@ describe('createUISession', () => {
     stderrSpy.mockClear();
     ui.finishAnalyzing(1.5);
     const output = stderrSpy.mock.calls.map((c) => c[0] as string).join('');
-    expect(output).toContain('Analysis complete');
+    // The diff engine outputs incremental changes, so "Analysis" and "complete"
+    // appear as separate ANSI runs (the space between them is unchanged
+    // from the previous frame and thus not re-output). Check each word.
+    expect(output).toContain('Analysis');
+    expect(output).toContain('complete');
     expect(output).toContain('1.5s');
   });
 

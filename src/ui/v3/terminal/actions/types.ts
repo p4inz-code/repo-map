@@ -5,7 +5,6 @@
  * Actions update automatically based on the current context.
  */
 
-
 // ─── Action Definition ─────────────────────────────────────────────
 
 export interface QuickAction {

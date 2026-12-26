@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Removed leftover `_trace.ts` instrumentation from V3 runtime, pipeline, and session modules so terminal `stderr` is never corrupted during rendering.
+- Fixed `DiffEngine.buildOutput()` cursor positioning on contiguous rows and removed `ANSI_CLEAR_EOL` from partial-row diffs so unchanged right-side columns remain intact.
+- Fixed `RuntimeManager` full-redraw flushing to write atomically without mid-frame screen-clear flashes, and added alternate screen buffer entry/exit on TTY sessions.
+- Fixed `ScrollView.clip()` short-line padding duplication and preserved styled segments when rendering the vertical scrollbar.
+- Fixed `WorkspaceController._composeBody()` and notification overlay to preserve styled segments, clamped narrow-terminal `mainW`, centered the startup logo, and restored runtime/cursor state on close.
+- Suppressed TUI progress frames on `stderr` when piping `--json` or `--tree` in non-TTY environments.
+- Added studio and copyright metadata (`P4inz Interactive Labs`, `2025-2026 Atharva Patil`) to the About screen and `package.json`.
+
+### Added
+
+- Added `tests/ui/workspace-e2e.test.ts` (21 interactive workspace and rendering regression tests) and `tests/integration/five-personas.test.ts` (5 end-to-end user persona walkthroughs).
+- Added `SUPPORT.md`, `docs/MISTAKES.md`, and `.gitattributes`.
+
 ## [3.0.0] - 2026-07-07
 
 ### Added

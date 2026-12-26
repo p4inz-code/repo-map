@@ -34,22 +34,10 @@ export { RevealManager } from './reveal/manager.js';
 export type { RevealElement, RevealSequence, RevealConfig } from './reveal/types.js';
 export { DEFAULT_REVEAL_ELEMENTS } from './reveal/types.js';
 
-// ─── Navigation ───────────────────────────────────────────────────
-
-export { NavigationRouter } from './navigation/router.js';
-export type { NavigationEvent, NavigationDirection, ScreenTransitionMap } from './navigation/types.js';
-export { autoSelectTransition, TRANSITION_PRESETS, SIDEBAR_SCREEN_ORDER } from './navigation/types.js';
-
 // ─── Sidebar Motion ───────────────────────────────────────────────
 
 export { SidebarMotion } from './sidebar/motion.js';
 export type { SidebarMotionState, AnimatedCounter, SidebarMotionConfig } from './sidebar/types.js';
-
-// ─── Cards ────────────────────────────────────────────────────────
-
-export { CardAnimator } from './cards/animator.js';
-export type { CardAnimationConfig, CardAnimationState, CardAnimationType } from './cards/types.js';
-export { DEFAULT_CARD_CONFIGS } from './cards/types.js';
 
 // ─── Metrics ──────────────────────────────────────────────────────
 
@@ -68,11 +56,7 @@ export { LoadingManager } from './loading/manager.js';
 export type { LoadingState, LoadingOperation } from './loading/types.js';
 export { getLoadingTitle, getLoadingDescription } from './loading/types.js';
 
-// ─── Empty State ──────────────────────────────────────────────────
 
-export { EmptyStateManager } from './empty-state/manager.js';
-export type { EmptyState } from './empty-state/types.js';
-export { EMPTY_STATES, getEmptyState } from './empty-state/types.js';
 
 // ─── Context Hints ────────────────────────────────────────────────
 

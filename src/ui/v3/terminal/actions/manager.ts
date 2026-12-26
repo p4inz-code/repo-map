@@ -219,11 +219,7 @@ export class ActionManager {
       visible: true,
       icon: '?',
       handler: () => {
-        this._eventBus.emit('overlay-changed', {
-          overlayId: 'help',
-          visible: true,
-          modal: false,
-        }, 'actions');
+        // Help action handled by the controller's keyboard routing
       },
     });
 

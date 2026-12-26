@@ -100,7 +100,7 @@ export class SidebarComponent {
             ],
           });
           // Section separator
-          const sepLine = g('separator').repeat(Math.min(w - 2, 20));
+          const sepLine = g('separator').repeat(Math.min(w - 4, 16));
           lines.push({ segments: [{ text: `${' '.repeat(1)}${sepLine}`, style: { dim: true } }] });
         }
 
@@ -111,28 +111,31 @@ export class SidebarComponent {
 
         if (isSelected) {
           // ── Selected row: accent bar + highlight ─────────
-          const fillLen = Math.max(0, w - label.length - shortcutStr.length - 7);
+          // Total width = 1 (accent) + 2 (icon+space) + label + fill + shortcut = w
+          // So fill = w - 1 - 2 - label - shortcut = w - label.length - shortcutStr.length - 3
+          const fillLenSel = Math.max(0, w - label.length - shortcutStr.length - 3);
           const iconStyle = { color: 'primary' as const, bold: true as const };
 
-          // Left accent bar (1 char) + icon (1 char) + space (1 char) = 3 chars prefix
           lines.push({
             segments: [
               { text: '▎', style: { color: 'primary', bold: true } },
               { text: `${icon} `, style: iconStyle },
               { text: label, style: { bold: true } },
-              { text: ' '.repeat(fillLen) },
+              { text: ' '.repeat(fillLenSel) },
               { text: shortcutStr, style: { color: 'primary', bold: true } },
             ],
           });
         } else {
           // ── Non-selected row ─────────────────────────────
-          const fillLen = Math.max(0, w - label.length - shortcutStr.length - 7);
+          // Total width = 2 (indent) + 2 (icon+space) + label + fill + shortcut = w
+          // So fill = w - 2 - 2 - label - shortcut = w - label.length - shortcutStr.length - 4
+          const fillLenNon = Math.max(0, w - label.length - shortcutStr.length - 4);
           lines.push({
             segments: [
-              { text: '  ', style: { dim: true } },
+              { text: '  ' },
               { text: `${icon} `, style: { dim: true } },
               { text: label, style: { dim: true } },
-              { text: ' '.repeat(Math.max(0, fillLen)) },
+              { text: ' '.repeat(fillLenNon) },
               { text: shortcutStr, style: { dim: true } },
             ],
           });
@@ -140,9 +143,9 @@ export class SidebarComponent {
       }
     }
 
-    // Pad remaining height
-    const contentHeight = ctx.height - 2;
-    const remaining = Math.max(0, contentHeight - lines.length);
+    // Pad remaining height to match the content area.
+    // ctx.height matches the body height passed from WorkspaceController.
+    const remaining = Math.max(0, ctx.height - lines.length);
     for (let i = 0; i < remaining; i++) {
       lines.push({ segments: [{ text: ' '.repeat(w) }] });
     }

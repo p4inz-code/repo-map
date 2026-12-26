@@ -202,13 +202,16 @@ export class WorkspaceController {
     // ── 2. Create InputManagerV2 (keyboard routing) ──────────────
     this._input = new InputManagerV2();
 
+    // ── 2b. Create V3 NotificationSystem early (V2 layers depend on it) ──
+    this._notificationSystem = new NotificationSystem(runtime.animationScheduler, runtime.eventBus);
+
     // ── 3. Create V2 Layer Components ────────────────────────────
     this._header = new HeaderComponent({ store: this._store });
     this._sidebar = new SidebarComponent({ store: this._store });
     this._statusBar = new StatusBarComponent({ store: this._store });
     this._modal = new ModalLayer({ store: this._store });
-    this._notification = new NotificationLayer({ store: this._store });
-    this._palette = new CommandPalette();
+    this._notification = new NotificationLayer({ notificationSystem: this._notificationSystem });
+    this._palette = new CommandPalette(this._paletteUX);
     this._search = new SearchManager(this._store);
 
     // ── 4. Create all V2 Screens ─────────────────────────────────
@@ -262,7 +265,6 @@ export class WorkspaceController {
     this._actionManager = new ActionManager(runtime.eventBus, runtime.workspaceManager);
     this._workspaceIndicators = new WorkspaceIndicators();
     this._repositoryIdentity = new RepositoryIdentity(runtime.eventBus);
-    this._notificationSystem = new NotificationSystem(runtime.animationScheduler, runtime.eventBus);
     this._loadingManager = new LoadingManager(runtime.eventBus);
     this._taskManager = new TaskManager(runtime.eventBus);
     this._startupBoot = new StartupBoot(runtime, runtime.animationScheduler, runtime.eventBus);
@@ -391,7 +393,7 @@ export class WorkspaceController {
     this._screens.destroy();
     this._store.clear();
     this._microDetails.stopCursorPulse();
-    this._runtime.stop();
+    this._runtime.destroy();
     if (this._resolveClose) {
       this._resolveClose();
     }
@@ -428,10 +430,9 @@ export class WorkspaceController {
       this._runtime.requestFullRedraw();
     });
 
-    // Wire reveal manager to mark layers dirty as they reveal
+    // Wire reveal manager to mark layers dirty as they reveal (incremental diff, no full clear)
     this._revealManager.onElementReveal(() => {
       this._markDirty();
-      this._runtime.requestFullRedraw();
     });
 
     this._revealManager.onComplete(() => {
@@ -493,7 +494,7 @@ export class WorkspaceController {
     ];
 
     const logoY = Math.floor(h / 2) - 3;
-    const logoX = Math.floor((w - 50) / 2);
+    const logoX = Math.floor((w - 68) / 2);
 
     for (let i = 0; i < logoLines.length; i++) {
       const y = logoY + i;
@@ -516,13 +517,17 @@ export class WorkspaceController {
     const verY = logoY + logoLines.length + 1;
     const verX = Math.floor((w - versionStr.length) / 2);
     if (verY >= 0 && verY < h) {
-      frame[verY] = {
-        segments: [
-          { text: ' '.repeat(Math.max(0, verX)) },
-          { text: versionStr.slice(0, Math.max(0, w - verX)),
-            style: { dim: true } },
-        ],
-      };
+      const revealProgress = this._revealManager.getLayerOpacity('sidebar');
+      const visible = revealProgress > 0.3;
+      if (visible) {
+        frame[verY] = {
+          segments: [
+            { text: ' '.repeat(Math.max(0, verX)) },
+            { text: versionStr.slice(0, Math.max(0, w - verX)),
+              style: { dim: true } },
+          ],
+        };
+      }
     }
 
     return frame;
@@ -557,9 +562,12 @@ export class WorkspaceController {
     // ── Body (rows headerH..headerH+contentH-1) ────────────────
     const activeScreen = this._screens.activeScreen;
     const sidebarLines = this._sidebar.render({ ...rctx, height: contentH });
+    const sidebarW = state.sidebar.collapsed ? 3 : state.sidebar.width;
+    const inspectorW = this._inspectorPanel.currentWidth;
+    const mainW = Math.max(1, w - sidebarW - inspectorW - 2);
     const screenContent = activeScreen
-      ? activeScreen.render({ ...rctx, height: contentH })
-      : [{ segments: [{ text: ' '.repeat(w) }] }];
+      ? activeScreen.render({ ...rctx, width: mainW, height: contentH })
+      : [{ segments: [{ text: ' '.repeat(mainW) }] }];
 
     // Update inspector panel with analysis data
     if (state.analysis) {
@@ -585,25 +593,19 @@ export class WorkspaceController {
 
     // ── Render notifications (floating overlay at top-right) ────
     const notifLines = this._notification.render({ ...rctx, height: 0 });
-    // Merge notifications as a floating overlay at top-right without corrupting workspace rows
     if (notifLines.length > 0) {
-      const sidebarW = state.sidebar.collapsed ? 3 : state.sidebar.width;
+      const notifSidebarW = state.sidebar.collapsed ? 3 : state.sidebar.width;
+      const overlayX = notifSidebarW + 1;
+      const availW = Math.max(0, w - overlayX);
       for (let i = 0; i < notifLines.length && (headerH + i) < (h - statusH); i++) {
         const rowIdx = headerH + i;
         if (rowIdx < frame.length) {
-          // Get existing row text, overlay notification text at right side
-          const existingSeg = frame[rowIdx].segments
-            .map(s => s.text).join('');
-          const notifText = notifLines[i].segments
-            .map(s => s.text).join('');
+          const notifText = notifLines[i].segments.map(s => s.text).join('');
           if (notifText.trim().length > 0) {
-            // Place notification text right-aligned, starting after sidebar
-            const overlayX = sidebarW + 1;
-            const truncated = notifText.slice(0, w - overlayX - 1);
-            const newLeft = existingSeg.slice(0, overlayX) +
-              truncated.padEnd(w - overlayX);
+            const leftSegs = this._fitSegmentsToWidth(frame[rowIdx].segments, overlayX);
+            const rightSegs = this._fitSegmentsToWidth(notifLines[i].segments, availW);
             frame[rowIdx] = {
-              segments: [{ text: newLeft.slice(0, w) }],
+              segments: [...leftSegs, ...rightSegs],
             };
           }
         }
@@ -696,33 +698,31 @@ export class WorkspaceController {
   ): Line[] {
     const sidebarW = opts.sidebarCollapsed ? 3 : opts.sidebarWidth;
     const inspectorW = this._inspectorPanel.currentWidth;
-    const mainW = opts.width - sidebarW - inspectorW - 2;
+    const mainW = Math.max(1, opts.width - sidebarW - inspectorW - 2);
 
     const sepGlyph = '│';
     const lines: Line[] = [];
-    const sidebarTexts = sidebarLines.map((l) => l.segments.map((s) => s.text).join(''));
-    const screenTexts = screenContent.map((l) => l.segments.map((s) => s.text).join(''));
 
     // Use V3 InspectorPanel for the right side
     const inspectorContent = this._inspectorPanel.render(inspectorW, opts.height);
 
     const maxLines = Math.min(
-      Math.max(sidebarTexts.length, screenTexts.length, inspectorContent.length),
+      Math.max(sidebarLines.length, screenContent.length, inspectorContent.length),
       opts.height,
     );
 
     for (let i = 0; i < maxLines; i++) {
-      const sidebarPart = sidebarTexts[i]?.slice(0, sidebarW) ?? ' '.repeat(sidebarW);
-      const screenPart = screenTexts[i]?.slice(0, mainW) ?? ' '.repeat(mainW);
-      const inspectorPart = inspectorContent[i] ?? ' '.repeat(inspectorW);
+      const sidebarSegs = this._fitSegmentsToWidth(sidebarLines[i]?.segments ?? [], sidebarW);
+      const screenSegs = this._fitSegmentsToWidth(screenContent[i]?.segments ?? [], mainW);
+      const inspectorText = (inspectorContent[i] ?? '').slice(0, inspectorW).padEnd(inspectorW);
 
       lines.push({
         segments: [
-          { text: sidebarPart.padEnd(sidebarW) },
+          ...sidebarSegs,
           { text: sepGlyph, style: { dim: true } },
-          { text: screenPart.padEnd(mainW) },
+          ...screenSegs,
           { text: sepGlyph, style: { dim: true } },
-          { text: inspectorPart.padEnd(inspectorW) },
+          { text: inspectorText },
         ],
       });
     }
@@ -741,6 +741,25 @@ export class WorkspaceController {
     }
 
     return lines;
+  }
+
+  /** Slice and pad styled segments to an exact character width without dropping styles. */
+  private _fitSegmentsToWidth(segments: Line['segments'], targetWidth: number): Line['segments'] {
+    if (targetWidth <= 0) return [];
+    const fitted: Line['segments'] = [];
+    let remaining = targetWidth;
+    for (const seg of segments) {
+      if (remaining <= 0) break;
+      const take = seg.text.slice(0, remaining);
+      if (take.length > 0) {
+        fitted.push(seg.style ? { text: take, style: seg.style } : { text: take });
+        remaining -= take.length;
+      }
+    }
+    if (remaining > 0) {
+      fitted.push({ text: ' '.repeat(remaining) });
+    }
+    return fitted;
   }
 
 

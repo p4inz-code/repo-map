@@ -7,9 +7,10 @@ import type { ScreenV2 } from '../screen-manager.js';
 import type { RenderContext } from '../renderer/renderer.js';
 import type { Line } from '../renderer/types.js';
 import type { V2Store } from '../state.js';
-import { ScrollView, createScrollableScreen } from '../scroll-view.js';
-import { TreeView, type TreeNodeDef } from '../tree-view.js';
 import type { ArchitectureAnalysis } from '../../../architecture/types.js';
+import type { TreeNodeDef } from '../tree-view.js';
+import { ScrollView, createScrollableScreen } from '../scroll-view.js';
+import { TreeView } from '../tree-view.js';
 import {
   screenTitle, sectionHeader, screenFooter,
   cardWrap, cardWidth,
@@ -217,25 +218,25 @@ export class ArchitectureScreen implements ScreenV2 {
       });
     }
     if (arch.circularDependencies && arch.circularDependencies.length > 0) {
-      const children = arch.circularDependencies.slice(0, 8).map((cd, i) => ({
+      const children = arch.circularDependencies.slice(0, 8).map((cd, i: number) => ({
         id: `circ-${i}`, label: cd.cycle.join(' → ').slice(0, 50), icon: 'warning',
       }));
       nodes.push({ id: 'circular-deps', label: `Circular Dependencies (${arch.circularDependencies.length})`, icon: 'warning', children });
     }
     if (arch.layerViolations && arch.layerViolations.length > 0) {
-      const children = arch.layerViolations.slice(0, 8).map((v, i) => ({
+      const children = arch.layerViolations.slice(0, 8).map((v, i: number) => ({
         id: `violation-${i}`, label: v.violation.slice(0, 50), icon: 'cross',
       }));
       nodes.push({ id: 'layer-violations', label: `Layer Violations (${arch.layerViolations.length})`, icon: 'cross', children });
     }
     if (arch.smells && arch.smells.length > 0) {
-      const children = arch.smells.slice(0, 8).map((s, i) => ({
+      const children = arch.smells.slice(0, 8).map((s, i: number) => ({
         id: `smell-${i}`, label: `${s.type}: ${(s.detail || '').slice(0, 40)}`, icon: 'warning',
       }));
       nodes.push({ id: 'arch-smells', label: `Architecture Smells (${arch.smells.length})`, icon: 'warning', children });
     }
     if (arch.refactorSuggestions && arch.refactorSuggestions.length > 0) {
-      const children = arch.refactorSuggestions.slice(0, 8).map((r, i) => ({
+      const children = arch.refactorSuggestions.slice(0, 8).map((r, i: number) => ({
         id: `refactor-${i}`, label: r.title.slice(0, 50), icon: 'info',
       }));
       nodes.push({ id: 'refactor-suggestions', label: `Refactor Suggestions (${arch.refactorSuggestions.length})`, icon: 'info', children });

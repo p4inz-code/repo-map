@@ -113,6 +113,8 @@ export interface StatusBarState {
   warnings: number;
   /** Git branch name. */
   gitBranch: string;
+  /** Whether the command palette is open. */
+  paletteOpen?: boolean;
 }
 
 /** Search state. */
