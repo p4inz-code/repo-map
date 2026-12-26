@@ -416,10 +416,7 @@ export class WorkspaceController {
       this._runtime.workspaceManager.setActiveScreen('dashboard');
       this._screens.navigate('dashboard');
 
-      // Start cursor pulse now that startup is complete
-      this._microDetails.startCursorPulse();
-
-      // Navigate to dashboard
+      // Navigate to dashboard (settled and still per CLI Law 2)
       this._runtime.eventBus.emit('screen-changed', {
         screenId: 'dashboard',
         previousScreenId: 'startup',
@@ -914,7 +911,7 @@ export class WorkspaceController {
     });
 
     this._input.registerGlobal('page-up', () => {
-      // Phase A: Actual ScrollingEngine page up
+      this._screens.activeScreen?.handleShortcut?.('page-up');
       this._workspaceScroll.pageUp();
       this._runtime.workspaceManager.setScrollState({
         offset: this._workspaceScroll.offset,
@@ -927,7 +924,7 @@ export class WorkspaceController {
     });
 
     this._input.registerGlobal('page-down', () => {
-      // Phase A: Actual ScrollingEngine page down
+      this._screens.activeScreen?.handleShortcut?.('page-down');
       this._workspaceScroll.pageDown();
       this._runtime.workspaceManager.setScrollState({
         offset: this._workspaceScroll.offset,
@@ -939,8 +936,18 @@ export class WorkspaceController {
       this._markDirty();
     });
 
+    this._input.registerGlobal('j', () => {
+      this._screens.activeScreen?.handleShortcut?.('down');
+      this._markDirty();
+    });
+
+    this._input.registerGlobal('k', () => {
+      this._screens.activeScreen?.handleShortcut?.('up');
+      this._markDirty();
+    });
+
     this._input.registerGlobal('home', () => {
-      // Phase A: Actual ScrollingEngine scroll to top
+      this._screens.activeScreen?.handleShortcut?.('home');
       this._workspaceScroll.scrollToTop();
       this._runtime.workspaceManager.setScrollState({
         offset: this._workspaceScroll.offset,
@@ -953,7 +960,7 @@ export class WorkspaceController {
     });
 
     this._input.registerGlobal('end', () => {
-      // Phase A: Actual ScrollingEngine scroll to bottom
+      this._screens.activeScreen?.handleShortcut?.('end');
       this._workspaceScroll.scrollToBottom();
       this._runtime.workspaceManager.setScrollState({
         offset: this._workspaceScroll.offset,

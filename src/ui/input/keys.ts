@@ -27,11 +27,15 @@ const CTRL_CODES: Record<number, string> = {
 
 // Escape sequence map
 const ESCAPE_SEQUENCES: Record<string, Key> = {
-  // Arrow keys
+  // Arrow keys (CSI and SS3 application mode)
   '[A': { type: 'up' },
   '[B': { type: 'down' },
   '[C': { type: 'right' },
   '[D': { type: 'left' },
+  'OA': { type: 'up' },
+  'OB': { type: 'down' },
+  'OC': { type: 'right' },
+  'OD': { type: 'left' },
   // Alt+Arrow keys
   '[1;3A': { type: 'altUp' },
   '[1;3B': { type: 'altDown' },
@@ -211,6 +215,17 @@ function parseEscapeSequence(data: Buffer): KeyEvent | null {
   if (ESCAPE_SEQUENCES[stripped]) {
     return {
       key: ESCAPE_SEQUENCES[stripped],
+      ctrl: false,
+      alt: false,
+      meta: false,
+    };
+  }
+
+  // SGR mouse wheel events (Windows Terminal / xterm): ESC[<64;x;yM (up), ESC[<65;x;yM (down)
+  const wheelMatch = /^\[<(64|65);\d+;\d+[Mm]$/.exec(stripped);
+  if (wheelMatch) {
+    return {
+      key: { type: wheelMatch[1] === '64' ? 'pageUp' : 'pageDown' },
       ctrl: false,
       alt: false,
       meta: false,

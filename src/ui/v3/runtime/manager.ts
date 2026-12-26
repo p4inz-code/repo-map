@@ -521,6 +521,17 @@ export class RuntimeManager {
     this._frameNumber++;
     const fullRedraw = this._fullRedrawRequested;
 
+    // Skip idle ticks when nothing is dirty and no animation/transition is running
+    // (Law 2: Alive then still — zero CPU churn or terminal writes when idle).
+    if (
+      !fullRedraw &&
+      this._dirtyLayers.size === 0 &&
+      !this.animationScheduler.isActive &&
+      !this.transitionManager.isActive
+    ) {
+      return;
+    }
+
     // Update smoothed FPS (exponential moving average)
     const instantFps = 1000 / dt;
     this._smoothedFps = this._smoothedFps * 0.9 + instantFps * 0.1;
@@ -646,12 +657,13 @@ export class RuntimeManager {
       // so the terminal never flashes blank between frames.
       const output = this.diffEngine.buildFullOutput(composedFrame.textLines);
       if (output) {
-        this._terminalWriter(`\x1b[?25l\x1b[H${output}`);
+        const frame = `\x1b[?25l\x1b[H${output}`;
+        this._terminalWriter(process.stdout.isTTY ? `\x1b[?2026h${frame}\x1b[?2026l` : frame);
       }
     } else if (diffResult.changes.length > 0) {
       const output = this.diffEngine.buildOutput(diffResult.changes);
       if (output) {
-        this._terminalWriter(`${output}\x1b[?25l`);
+        this._terminalWriter(process.stdout.isTTY ? `\x1b[?2026h${output}\x1b[?2026l` : output);
       }
     }
     // Always reset fullRedraw after processing the frame, even if no
