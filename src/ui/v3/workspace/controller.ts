@@ -167,6 +167,9 @@ export class WorkspaceController {
   /** Last reveal update time for proper wall-clock delta tracking. */
   private _lastRevealTime: number = 0;
 
+  /** Stdout resize listener for live terminal dimension updates. */
+  private _resizeListener: (() => void) | null = null;
+
   private _closed: boolean = false;
   private _resolveClose: (() => void) | null = null;
 
@@ -287,6 +290,16 @@ export class WorkspaceController {
     this._runtime.workspaceManager.setActiveScreen('startup');
     this._runtime.start();
 
+    if (process.stdout.isTTY) {
+      this._resizeListener = () => {
+        const nw = process.stdout.columns ?? 80;
+        const nh = process.stdout.rows ?? 24;
+        this._runtime.resize(nw, nh);
+        this.resize(nw, nh);
+      };
+      process.stdout.on('resize', this._resizeListener);
+    }
+
     // ── 11. Start the cinematic boot sequence ────────────────────
     this._startStartupSequence();
   }
@@ -390,6 +403,10 @@ export class WorkspaceController {
     this._closed = true;
     this._input.stop();
     this._input.destroy();
+    if (this._resizeListener) {
+      process.stdout.removeListener('resize', this._resizeListener);
+      this._resizeListener = null;
+    }
     this._screens.destroy();
     this._store.clear();
     this._microDetails.stopCursorPulse();
@@ -589,11 +606,11 @@ export class WorkspaceController {
     }
 
     // ── Render notifications (floating overlay at top-right) ────
-    const notifLines = this._notification.render({ ...rctx, height: 0 });
-    if (notifLines.length > 0) {
-      const notifSidebarW = state.sidebar.collapsed ? 3 : state.sidebar.width;
-      const overlayX = notifSidebarW + 1;
-      const availW = Math.max(0, w - overlayX);
+    const notifSidebarW = state.sidebar.collapsed ? 3 : state.sidebar.width;
+    const overlayX = notifSidebarW + 1;
+    const availW = Math.max(0, w - overlayX);
+    const notifLines = this._notification.render({ ...rctx, width: availW, height: 0 });
+    if (notifLines.length > 0 && availW > 4) {
       for (let i = 0; i < notifLines.length && (headerH + i) < (h - statusH); i++) {
         const rowIdx = headerH + i;
         if (rowIdx < frame.length) {
@@ -884,6 +901,8 @@ export class WorkspaceController {
         this._palette.selectPrev();
       } else if (this._search.isActive) {
         this._search.selectPrev();
+      } else if (this._screens.activeScreen?.handleShortcut?.('up')) {
+        // Scrolled active screen content up
       } else {
         this._sidebar.selectPrev();
         const selId = this._store.getState().sidebar.selectedId;
@@ -900,6 +919,8 @@ export class WorkspaceController {
         this._palette.selectNext();
       } else if (this._search.isActive) {
         this._search.selectNext();
+      } else if (this._screens.activeScreen?.handleShortcut?.('down')) {
+        // Scrolled active screen content down
       } else {
         this._sidebar.selectNext();
         const selId = this._store.getState().sidebar.selectedId;
@@ -908,6 +929,28 @@ export class WorkspaceController {
         this._screens.navigate(selId);
       }
       this._markDirty();
+    });
+
+    this._input.registerGlobal('left', () => {
+      if (!this._store.getState().palette.open && !this._search.isActive) {
+        this._sidebar.selectPrev();
+        const selId = this._store.getState().sidebar.selectedId;
+        const idx = this._sidebar.getIndexFor(selId);
+        if (idx >= 0) this._sidebarMotion.glideSelection(idx);
+        this._screens.navigate(selId);
+        this._markDirty();
+      }
+    });
+
+    this._input.registerGlobal('right', () => {
+      if (!this._store.getState().palette.open && !this._search.isActive) {
+        this._sidebar.selectNext();
+        const selId = this._store.getState().sidebar.selectedId;
+        const idx = this._sidebar.getIndexFor(selId);
+        if (idx >= 0) this._sidebarMotion.glideSelection(idx);
+        this._screens.navigate(selId);
+        this._markDirty();
+      }
     });
 
     this._input.registerGlobal('page-up', () => {

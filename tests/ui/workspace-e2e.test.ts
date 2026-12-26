@@ -5,6 +5,9 @@ import { RuntimeManager } from '../../src/ui/v3/runtime/manager.js';
 import { WorkspaceController } from '../../src/ui/v3/workspace/controller.js';
 import { getThemeV2 } from '../../src/ui/v2/theme/index.js';
 import { UISessionV3 } from '../../src/ui/v3/session.js';
+import { ArchitectureScreen } from '../../src/ui/v2/screens/architecture.js';
+import { V2Store } from '../../src/ui/v2/state.js';
+import { parseKeyEvent } from '../../src/ui/input/keys.js';
 import { createBaseAnalysis } from '../helpers.js';
 import type { Line } from '../../src/ui/v2/renderer/types.js';
 
@@ -264,5 +267,32 @@ describe('WorkspaceController Interactive E2E', () => {
     const analysis = createBaseAnalysis({ projectName: 'non-tty-proj' });
     expect(() => session.renderCompletion(analysis)).not.toThrow();
     session.close();
+  });
+
+  it('renders ArchitectureScreen with 0-100 sub-scores without RangeError', () => {
+    const store = new V2Store();
+    const analysis = createBaseAnalysis({ projectName: 'arch-test' });
+    analysis.intelligence.architecture.archScore = {
+      overall: 85,
+      maxScore: 100,
+      coupling: 90,
+      cohesion: 85,
+      layering: 80,
+      organization: 95,
+      separation: 75,
+    };
+    store.setState({ analysis });
+    const screen = new ArchitectureScreen(store);
+    const theme = getThemeV2();
+    expect(() =>
+      screen.render({ width: 80, height: 24, theme, focused: true, scrollOffset: 0 }),
+    ).not.toThrow();
+  });
+
+  it('parses Windows Terminal SS3 arrows and SGR mouse wheel sequences', () => {
+    expect(parseKeyEvent(Buffer.from('\x1bOA'))?.key.type).toBe('up');
+    expect(parseKeyEvent(Buffer.from('\x1bOB'))?.key.type).toBe('down');
+    expect(parseKeyEvent(Buffer.from('\x1b[<64;10;10M'))?.key.type).toBe('pageUp');
+    expect(parseKeyEvent(Buffer.from('\x1b[<65;10;10M'))?.key.type).toBe('pageDown');
   });
 });

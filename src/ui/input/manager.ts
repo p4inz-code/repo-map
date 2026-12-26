@@ -81,6 +81,8 @@ export class InputManager {
       process.stdin.setRawMode(true);
       process.stdin.resume();
       process.stdin.on('data', this._boundOnData);
+      // Enable SGR mouse wheel reporting for smooth scrolling in Windows Terminal / xterm
+      try { process.stderr.write('\x1b[?1000h\x1b[?1006h'); } catch { /* best-effort */ }
       this._rawMode = true;
       this._started = true;
 
@@ -136,7 +138,8 @@ export class InputManager {
         // Ignore errors on pause
       }
 
-      // Restore cursor visibility
+      // Restore cursor visibility and disable mouse reporting
+      try { process.stderr.write('\x1b[?1000l\x1b[?1006l'); } catch { /* best-effort */ }
       process.stderr.write(cursorShow());
 
     } catch {

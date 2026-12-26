@@ -112,8 +112,8 @@ export class DashboardScreen implements ScreenV2 {
       }
     } else {
       // Simple overall health bar
-      const barW = Math.min(24, cw - 10);
-      const filled = Math.round((health.overall / 100) * barW);
+      const barW = Math.max(1, Math.min(24, cw - 10));
+      const filled = Math.max(0, Math.min(barW, Math.round((health.overall / 100) * barW)));
       const empty = barW - filled;
       const hColor = health.overall >= 80 ? 'success' : health.overall >= 50 ? 'warning' : 'error';
       healthLines.push({

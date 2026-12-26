@@ -68,22 +68,23 @@ export class ArchitectureScreen implements ScreenV2 {
     lines.push(...sectionHeader(theme, 'Architecture Score', 'stats'));
     if (arch.archScore) {
       const score = arch.archScore;
-      const barW = Math.min(20, cw - 24);
-      const overallPct = score.maxScore > 0 ? score.overall / score.maxScore : 0;
+      const barW = Math.max(1, Math.min(20, cw - 24));
+      const overallPct = Math.max(0, Math.min(1, score.maxScore > 0 ? score.overall / score.maxScore : 0));
       const overallColor = overallPct >= 0.7 ? 'success' : overallPct >= 0.5 ? 'warning' : 'error';
+      const overallFilled = Math.max(0, Math.min(barW, Math.round(overallPct * barW)));
 
       const scoreLines: Line[] = [
-        { segments: [{ text: `Overall`, style: { bold: true } }, { text: ` ${'█'.repeat(Math.round(overallPct * barW))}${'░'.repeat(barW - Math.round(overallPct * barW))}`, style: { color: overallColor } }, { text: ` ${score.overall}/${score.maxScore}`, style: { dim: true } }] },
+        { segments: [{ text: `Overall`, style: { bold: true } }, { text: ` ${'█'.repeat(overallFilled)}${'░'.repeat(barW - overallFilled)}`, style: { color: overallColor } }, { text: ` ${score.overall}/${score.maxScore}`, style: { dim: true } }] },
       ];
       const subScores: [string, number, number][] = [
-        ['Coupling', score.coupling, 10], ['Cohesion', score.cohesion, 10],
-        ['Layering', score.layering, 10], ['Organization', score.organization, 10],
-        ['Separation', score.separation, 10],
+        ['Coupling', score.coupling, 100], ['Cohesion', score.cohesion, 100],
+        ['Layering', score.layering, 100], ['Organization', score.organization, 100],
+        ['Separation', score.separation, 100],
       ];
       for (const [name, val, max] of subScores) {
-        const subPct = max > 0 ? val / max : 0;
+        const subPct = Math.max(0, Math.min(1, max > 0 ? val / max : 0));
         const subColor = subPct >= 0.7 ? 'success' : subPct >= 0.5 ? 'warning' : 'error';
-        const subFilled = Math.round(subPct * 12);
+        const subFilled = Math.max(0, Math.min(12, Math.round(subPct * 12)));
         scoreLines.push({
           segments: [
             { text: `${pad(name, 14)}`, style: { dim: true } },
