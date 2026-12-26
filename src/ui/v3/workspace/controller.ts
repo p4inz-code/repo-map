@@ -633,9 +633,9 @@ export class WorkspaceController {
       const leftSegs = statusLines[0].segments;
       const leftLen = leftSegs.reduce((sum, s) => sum + s.text.length, 0);
       const compactHints = w >= 100
-        ? '↑↓ Scroll  ←→ Screen  i Inspector  Ctrl+K Palette  / Search  ? Help  q Quit'
+        ? '↑↓ Screen  PgUp/Dn·j/k Scroll  i Inspector  Ctrl+K Palette  / Search  ? Help  q Quit'
         : w >= 72
-          ? '↑↓ Scroll  ←→ Screen  / Search  ? Help  q Quit'
+          ? '↑↓ Screen  j/k Scroll  / Search  ? Help  q Quit'
           : '? Help  q Quit';
       const padLen = w - leftLen - compactHints.length - 1;
       if (padLen >= 2) {
@@ -903,8 +903,6 @@ export class WorkspaceController {
         this._palette.selectPrev();
       } else if (this._search.isActive) {
         this._search.selectPrev();
-      } else if (this._screens.activeScreen?.handleShortcut?.('up')) {
-        // Scrolled active screen content up
       } else {
         this._sidebar.selectPrev();
         const selId = this._store.getState().sidebar.selectedId;
@@ -921,8 +919,6 @@ export class WorkspaceController {
         this._palette.selectNext();
       } else if (this._search.isActive) {
         this._search.selectNext();
-      } else if (this._screens.activeScreen?.handleShortcut?.('down')) {
-        // Scrolled active screen content down
       } else {
         this._sidebar.selectNext();
         const selId = this._store.getState().sidebar.selectedId;
