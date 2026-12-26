@@ -77,10 +77,19 @@ export class StatusBarComponent {
     // Build status bar as 2 segments: left content right-aligned, right content
     const rightContent = rightStr.length > 0 ? rightStr : '';
 
+    const modeColor = mode === 'ERROR'
+      ? 'error' as const
+      : mode === 'ANALYZE'
+        ? 'warning' as const
+        : mode === 'PALETTE'
+          ? 'info' as const
+          : 'primary' as const;
+
     this._cachedLines = [
       {
         segments: [
-          { text: leftStr.padEnd(w - rightContent.length), style: { dim: true } },
+          { text: ` ${mode} `, style: { color: modeColor, bold: true } },
+          { text: leftStr.slice(modePill.length) },
           { text: rightContent, style: { dim: true } },
         ],
       },

@@ -578,7 +578,8 @@ export class WorkspaceController {
     const sidebarLines = this._sidebar.render({ ...rctx, height: contentH });
     const sidebarW = state.sidebar.collapsed ? 3 : state.sidebar.width;
     const inspectorW = this._inspectorPanel.currentWidth;
-    const mainW = Math.max(1, w - sidebarW - inspectorW - 2);
+    const sepCount = inspectorW > 0 ? 2 : 1;
+    const mainW = Math.max(1, w - sidebarW - inspectorW - sepCount);
     const screenContent = activeScreen
       ? activeScreen.render({ ...rctx, width: mainW, height: contentH })
       : [{ segments: [{ text: ' '.repeat(mainW) }] }];
@@ -629,23 +630,24 @@ export class WorkspaceController {
     // ── Status Bar (row h-1) ──────────────────────────────────
     const statusLines = this._statusBar.render({ ...rctx, height: statusH });
     if (statusLines.length > 0) {
-      // Build status bar with keyboard hints
-      const hints = this._keyboardDiscoverability.getHints(true).slice(0, 3);
-      if (hints.length > 0) {
-        const hintStr = hints.map(h => `${h.key}=${h.description}`).join(' ');
-        const originalText = statusLines[0].segments[0]?.text ?? '';
-        if (w > originalText.length + hintStr.length + 4) {
-          frame.push({
-            segments: [
-              { text: originalText.padEnd(w - hintStr.length - 1) },
-              { text: hintStr, style: { dim: true } },
-            ],
-          });
-        } else {
-          frame.push({ segments: [{ text: originalText.slice(0, w) }] });
-        }
+      const leftSegs = statusLines[0].segments;
+      const leftLen = leftSegs.reduce((sum, s) => sum + s.text.length, 0);
+      const compactHints = w >= 100
+        ? '↑↓ Scroll  ←→ Screen  i Inspector  Ctrl+K Palette  / Search  ? Help  q Quit'
+        : w >= 72
+          ? '↑↓ Scroll  ←→ Screen  / Search  ? Help  q Quit'
+          : '? Help  q Quit';
+      const padLen = w - leftLen - compactHints.length - 1;
+      if (padLen >= 2) {
+        frame.push({
+          segments: [
+            ...leftSegs,
+            { text: ' '.repeat(padLen) },
+            { text: `${compactHints} `, style: { dim: true } },
+          ],
+        });
       } else {
-        frame.push(statusLines[0]);
+        frame.push({ segments: this._fitSegmentsToWidth(leftSegs, w) });
       }
     } else {
       frame.push({ segments: [{ text: ' '.repeat(w) }] });
@@ -712,13 +714,14 @@ export class WorkspaceController {
   ): Line[] {
     const sidebarW = opts.sidebarCollapsed ? 3 : opts.sidebarWidth;
     const inspectorW = this._inspectorPanel.currentWidth;
-    const mainW = Math.max(1, opts.width - sidebarW - inspectorW - 2);
+    const sepCount = inspectorW > 0 ? 2 : 1;
+    const mainW = Math.max(1, opts.width - sidebarW - inspectorW - sepCount);
 
     const sepGlyph = '│';
     const lines: Line[] = [];
 
-    // Use V3 InspectorPanel for the right side
-    const inspectorContent = this._inspectorPanel.render(inspectorW, opts.height);
+    // Use V3 InspectorPanel for the right side when visible
+    const inspectorContent = inspectorW > 0 ? this._inspectorPanel.render(inspectorW, opts.height) : [];
 
     const maxLines = Math.min(
       Math.max(sidebarLines.length, screenContent.length, inspectorContent.length),
@@ -728,30 +731,29 @@ export class WorkspaceController {
     for (let i = 0; i < maxLines; i++) {
       const sidebarSegs = this._fitSegmentsToWidth(sidebarLines[i]?.segments ?? [], sidebarW);
       const screenSegs = this._fitSegmentsToWidth(screenContent[i]?.segments ?? [], mainW);
-      const inspectorText = (inspectorContent[i] ?? '').slice(0, inspectorW).padEnd(inspectorW);
-
-      lines.push({
-        segments: [
-          ...sidebarSegs,
-          { text: sepGlyph, style: { dim: true } },
-          ...screenSegs,
-          { text: sepGlyph, style: { dim: true } },
-          { text: inspectorText },
-        ],
-      });
+      const rowSegments: Line['segments'] = [
+        ...sidebarSegs,
+        { text: sepGlyph, style: { dim: true } },
+        ...screenSegs,
+      ];
+      if (inspectorW > 0) {
+        const inspectorText = (inspectorContent[i] ?? '').slice(0, inspectorW).padEnd(inspectorW);
+        rowSegments.push({ text: sepGlyph, style: { dim: true } }, { text: inspectorText });
+      }
+      lines.push({ segments: rowSegments });
     }
 
     // Fill remaining lines
     for (let i = maxLines; i < opts.height; i++) {
-      lines.push({
-        segments: [
-          { text: ' '.repeat(sidebarW) },
-          { text: sepGlyph, style: { dim: true } },
-          { text: ' '.repeat(mainW) },
-          { text: sepGlyph, style: { dim: true } },
-          { text: ' '.repeat(inspectorW) },
-        ],
-      });
+      const rowSegments: Line['segments'] = [
+        { text: ' '.repeat(sidebarW) },
+        { text: sepGlyph, style: { dim: true } },
+        { text: ' '.repeat(mainW) },
+      ];
+      if (inspectorW > 0) {
+        rowSegments.push({ text: sepGlyph, style: { dim: true } }, { text: ' '.repeat(inspectorW) });
+      }
+      lines.push({ segments: rowSegments });
     }
 
     return lines;
