@@ -296,3 +296,118 @@ describe('WorkspaceController Interactive E2E', () => {
     expect(parseKeyEvent(Buffer.from('\x1b[<65;10;10M'))?.key.type).toBe('pageDown');
   });
 });
+
+describe('Real Raw Keystroke E2E (stdin bytes -> WorkspaceController -> ANSI output)', () => {
+  let runtime: RuntimeManager;
+  let controller: WorkspaceController;
+  let capturedWrites: string[];
+  let origIsTTY: boolean | undefined;
+  let origSetRawMode: ((mode: boolean) => NodeJS.ReadStream) | undefined;
+  let origResume: () => NodeJS.ReadStream;
+  let origPause: () => NodeJS.ReadStream;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    origIsTTY = process.stdin.isTTY;
+    origSetRawMode = process.stdin.setRawMode;
+    origResume = process.stdin.resume;
+    origPause = process.stdin.pause;
+
+    Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
+    process.stdin.setRawMode = vi.fn(() => process.stdin) as unknown as typeof process.stdin.setRawMode;
+    process.stdin.resume = vi.fn(() => process.stdin);
+    process.stdin.pause = vi.fn(() => process.stdin);
+
+    capturedWrites = [];
+    const theme = getThemeV2();
+    runtime = new RuntimeManager(theme, { width: 120, height: 24, frameIntervalMs: 16 });
+    runtime.setTerminalWriter((d) => capturedWrites.push(d));
+    runtime.initialize();
+    controller = new WorkspaceController(runtime, theme);
+    const analysis = createBaseAnalysis({ projectName: 'raw-key-e2e' });
+    analysis.intelligence.architecture.archScore = {
+      overall: 85,
+      maxScore: 100,
+      coupling: 90,
+      cohesion: 85,
+      layering: 80,
+      organization: 95,
+      separation: 75,
+    };
+    controller.setAnalysisData(analysis);
+    await advanceStartup();
+  });
+
+  afterEach(() => {
+    if (!controller.isClosed) controller.close();
+    Object.defineProperty(process.stdin, 'isTTY', { value: origIsTTY, configurable: true });
+    if (origSetRawMode) process.stdin.setRawMode = origSetRawMode;
+    process.stdin.resume = origResume;
+    process.stdin.pause = origPause;
+    vi.useRealTimers();
+  });
+
+  it('navigates down and back up sidebar screens using real CSI arrow bytes', () => {
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('dashboard');
+
+    process.stdin.emit('data', Buffer.from('\x1b[B')); // Down -> scan
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('scan');
+
+    process.stdin.emit('data', Buffer.from('\x1b[B')); // Down -> results
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('results');
+
+    process.stdin.emit('data', Buffer.from('\x1b[B')); // Down -> architecture
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('architecture');
+    expect(() => runtime.syncFrame()).not.toThrow();
+
+    process.stdin.emit('data', Buffer.from('\x1b[A')); // Up -> results
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('results');
+
+    process.stdin.emit('data', Buffer.from('\x1b[A')); // Up -> scan
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('scan');
+
+    process.stdin.emit('data', Buffer.from('\x1b[A')); // Up -> dashboard
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('dashboard');
+  });
+
+  it('navigates down and up using Windows Terminal SS3 arrow bytes (ESC OA / ESC OB)', () => {
+    process.stdin.emit('data', Buffer.from('\x1bOB'));
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('scan');
+    process.stdin.emit('data', Buffer.from('\x1bOA'));
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('dashboard');
+  });
+
+  it('scrolls screen content down and up with j/k, PgDn/PgUp, and mouse wheel bytes', () => {
+    process.stdin.emit('data', Buffer.from('3')); // Jump to Results
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('results');
+    runtime.syncFrame();
+
+    // Scroll down with j, PgDn, and mouse wheel down
+    process.stdin.emit('data', Buffer.from('j'));
+    process.stdin.emit('data', Buffer.from('\x1b[6~'));
+    process.stdin.emit('data', Buffer.from('\x1b[<65;10;10M'));
+    runtime.syncFrame();
+
+    // Scroll back up with k, PgUp, and mouse wheel up
+    process.stdin.emit('data', Buffer.from('k'));
+    process.stdin.emit('data', Buffer.from('\x1b[5~'));
+    process.stdin.emit('data', Buffer.from('\x1b[<64;10;10M'));
+    runtime.syncFrame();
+
+    // Still on results (scroll did not hijack sidebar)
+    expect(runtime.workspaceManager.getContext().activeScreenId).toBe('results');
+  });
+
+  it('toggles inspector with real i key and exits cleanly with real q key', async () => {
+    let closed = false;
+    const p = controller.closed.then(() => { closed = true; });
+
+    process.stdin.emit('data', Buffer.from('i'));
+    runtime.syncFrame();
+
+    process.stdin.emit('data', Buffer.from('q'));
+    await p;
+    expect(closed).toBe(true);
+    expect(controller.isClosed).toBe(true);
+  });
+});

@@ -242,10 +242,13 @@ export class WorkspaceController {
       this._screens.registerInstance(id, screen);
     }
 
-    // ── 5. Wire screen changes → sidebar selection update ────────
+    // ── 5. Wire screen changes → sidebar selection + workspace sync ─
     this._screens.onChange((id) => {
       if (id) {
         this._store.updateSlice('sidebar', { selectedId: id });
+        if (this._runtime.workspaceManager.getContext().activeScreenId !== id) {
+          this._runtime.workspaceManager.setActiveScreen(id);
+        }
         // Trigger selection glide animation
         const idx = this._sidebar.getIndexFor(id);
         if (idx >= 0) {
@@ -807,7 +810,18 @@ export class WorkspaceController {
     });
 
     this._input.registerGlobal('q', () => {
-      this.close();
+      const pState = this._store.getState().palette;
+      if (pState.open) {
+        const newFilter = pState.filter + 'q';
+        this._palette.setFilter(newFilter);
+        this._store.setState({ palette: { ...pState, filter: newFilter } });
+        this._markDirty();
+      } else if (this._search.isActive) {
+        this._search.inputChar('q');
+        this._markDirty();
+      } else {
+        this.close();
+      }
     });
 
     this._input.registerGlobal('?', () => {
@@ -978,12 +992,30 @@ export class WorkspaceController {
     });
 
     this._input.registerGlobal('j', () => {
-      this._screens.activeScreen?.handleShortcut?.('down');
+      const pState = this._store.getState().palette;
+      if (pState.open) {
+        const newFilter = pState.filter + 'j';
+        this._palette.setFilter(newFilter);
+        this._store.setState({ palette: { ...pState, filter: newFilter } });
+      } else if (this._search.isActive) {
+        this._search.inputChar('j');
+      } else {
+        this._screens.activeScreen?.handleShortcut?.('down');
+      }
       this._markDirty();
     });
 
     this._input.registerGlobal('k', () => {
-      this._screens.activeScreen?.handleShortcut?.('up');
+      const pState = this._store.getState().palette;
+      if (pState.open) {
+        const newFilter = pState.filter + 'k';
+        this._palette.setFilter(newFilter);
+        this._store.setState({ palette: { ...pState, filter: newFilter } });
+      } else if (this._search.isActive) {
+        this._search.inputChar('k');
+      } else {
+        this._screens.activeScreen?.handleShortcut?.('up');
+      }
       this._markDirty();
     });
 
@@ -1014,7 +1046,16 @@ export class WorkspaceController {
     });
 
     this._input.registerGlobal('/', () => {
-      if (!this._search.isActive && !this._searchActive) {
+      const pState = this._store.getState().palette;
+      if (pState.open) {
+        const newFilter = pState.filter + '/';
+        this._palette.setFilter(newFilter);
+        this._store.setState({ palette: { ...pState, filter: newFilter } });
+        this._markDirty();
+      } else if (this._search.isActive) {
+        this._search.inputChar('/');
+        this._markDirty();
+      } else if (!this._searchActive) {
         this._search.activate();
         this._runtime.eventBus.emit('search-opened', { query: '', resultCount: 0 }, 'input');
         this._markDirty();
@@ -1023,17 +1064,36 @@ export class WorkspaceController {
 
     // Register 'r' for refresh
     this._input.registerGlobal('r', () => {
-      // Re-navigate to current screen to refresh
-      const curId = this._screens.activeScreenId;
-      if (curId) {
-        this._screens.navigate(curId);
+      const pState = this._store.getState().palette;
+      if (pState.open) {
+        const newFilter = pState.filter + 'r';
+        this._palette.setFilter(newFilter);
+        this._store.setState({ palette: { ...pState, filter: newFilter } });
         this._markDirty();
+      } else if (this._search.isActive) {
+        this._search.inputChar('r');
+        this._markDirty();
+      } else {
+        const curId = this._screens.activeScreenId;
+        if (curId) {
+          this._screens.navigate(curId);
+          this._markDirty();
+        }
       }
     });
 
     // Register 'i' to toggle inspector
     this._input.registerGlobal('i', () => {
-      this._inspectorPanel.toggle();
+      const pState = this._store.getState().palette;
+      if (pState.open) {
+        const newFilter = pState.filter + 'i';
+        this._palette.setFilter(newFilter);
+        this._store.setState({ palette: { ...pState, filter: newFilter } });
+      } else if (this._search.isActive) {
+        this._search.inputChar('i');
+      } else {
+        this._inspectorPanel.toggle();
+      }
       this._markDirty();
     });
 
@@ -1061,8 +1121,10 @@ export class WorkspaceController {
       this._markDirty();
     });
 
+    const RESERVED_KEYS = new Set(['q', 'j', 'k', 'i', 'r', '/']);
     const SEARCH_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-_/@:'.split('');
     for (const ch of SEARCH_CHARS) {
+      if (RESERVED_KEYS.has(ch)) continue;
       this._input.registerGlobal(ch, () => {
         const pState = this._store.getState().palette;
         if (pState.open) {
